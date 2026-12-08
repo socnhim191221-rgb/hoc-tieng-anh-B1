@@ -194,3 +194,5 @@ svg.char{width:96px;height:auto;display:inline-block}
 #voiceHelp{margin-top:6px}
 @keyframes talk{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
 @media (max-width:760px){.buddy{width:52px;flex-basis:52px}.buddy svg.char{width:52px}.friend{width:140px}.cast svg.char{width:80px}}
+.voice-warn{background:#fff3c4;color:#5c3d00;border-radius:14px;padding:10px 14px;margin-top:14px;max-width:620px;font-size:17px;text-align:left}
+#voiceHelp ul{margin:4px 0}

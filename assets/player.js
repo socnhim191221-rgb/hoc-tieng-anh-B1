@@ -411,6 +411,15 @@
     ov.querySelector('.big-play').onclick = async () => { await waitVoices(); ov.remove(); playing = true; render(true); };
     const fs = ov.querySelector('#fromStart'); if (fs) fs.onclick = async e => { e.preventDefault(); await waitVoices(); ov.remove(); idx = 0; playing = true; render(true); };
     updateVoiceBadge();
+    // Báo ngay nếu máy thiếu giọng đọc
+    waitVoices().then(() => {
+      updateVoiceBadge();
+      const vi = pickVoice('vi'), en = pickVoice('en');
+      if (hasTTS && vi && en) return;
+      const warn = el('div', 'voice-warn', `<b>🔇 Máy này chưa có giọng đọc ${!vi ? 'Tiếng Việt' : ''}${!vi && !en ? ' và ' : ''}${!en ? 'Tiếng Anh' : ''}</b> – nên chỉ hiện chữ, không có tiếng.<br>
+        👉 Cách nhanh nhất trên máy tính: mở trang này bằng <b>Microsoft Edge</b>. Xem thêm cách sửa ở dưới khung video.`);
+      ov.appendChild(warn); showVoiceHelp();
+    });
     const tb = document.getElementById('testSound');
     if (tb) tb.onclick = async () => { await waitVoices(); updateVoiceBadge(); narrate([{ vi: 'Xin chào! Con có nghe thấy tớ không?', who: 'robo', mood: 'happy' }, { en: 'Hello! Can you hear me?' }]); setTimeout(showVoiceHelp, 400); };
     document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); } if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });

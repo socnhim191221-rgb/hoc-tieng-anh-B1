@@ -246,3 +246,35 @@ svg.teacher .m-open{opacity:0}
   .book .pic-page .emoji{font-size:100px}
   .ask-bubble{font-size:17px}.ask-answer{font-size:16px}
 }
+
+/* ===== Cô Mai như người thật: khẩu hình, chớp mắt, nghiêng đầu, thở ===== */
+svg.teacher .v{display:none}
+svg.teacher[data-v="rest"] .v-rest,svg.teacher[data-v="a"] .v-a,svg.teacher[data-v="o"] .v-o,
+svg.teacher[data-v="e"] .v-e,svg.teacher[data-v="m"] .v-m,svg.teacher[data-v="s"] .v-s{display:inline}
+svg.teacher .head{transform-box:view-box;transform-origin:100px 170px;
+  transform:rotate(var(--tilt,0deg)) translateY(var(--hy,0px));transition:transform .55s cubic-bezier(.4,.1,.3,1)}
+svg.teacher .body{transform-box:view-box;transform-origin:100px 240px;animation:breathe 4.2s ease-in-out infinite}
+svg.teacher .gaze{transform:translate(var(--gx,0px),var(--gy,0px));transition:transform .28s ease-out}
+svg.teacher .lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);transition:transform .07s}
+svg.teacher.eyes-shut .lid{transform:scaleY(1)}
+svg.teacher .smile-lid{opacity:0}
+svg.teacher.mood-happy .smile-lid{opacity:1}
+svg.teacher.mood-happy .gaze{transform:translate(var(--gx,0px),calc(var(--gy,0px) - 1px))}
+svg.teacher .brows{transform-box:view-box;transition:transform .3s}
+svg.teacher.asking .brows{transform:translateY(-3px)}
+svg.teacher .fx{animation:pop .6s ease}
+@keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.012)}}
+/* tắt hiệu ứng nhấp nháy miệng / gật đầu kiểu hoạt hình cũ */
+.buddy.talking svg.teacher,.teacher-big.talking svg.teacher{animation:none}
+.buddy.talking svg.teacher .m-open,.buddy.talking svg.teacher .m-closed,
+.teacher-big.talking svg.teacher .m-open,.teacher-big.talking svg.teacher .m-closed{animation:none}
+/* cô to hơn, đứng cạnh trang sách */
+.teacher-big{width:178px;right:0}
+.teacher-big svg.char{width:178px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.12))}
+.book .text-page{padding-right:186px}
+.buddy{width:96px;flex:0 0 96px}.buddy svg.char{width:96px}
+@media (max-width:760px){
+  .teacher-big,.teacher-big svg.char{width:110px}
+  .book .text-page{padding-right:110px}
+  .buddy{width:70px;flex-basis:70px}.buddy svg.char{width:70px}
+}

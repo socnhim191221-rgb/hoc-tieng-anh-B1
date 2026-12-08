@@ -54,7 +54,10 @@
     document.querySelectorAll('.teacher-big').forEach(t => { t.innerHTML = charSVG('co', mood || 'normal'); });
     b.title = 'Cô Mai – cô giáo AI';
   }
-  function talking(on) { document.querySelectorAll('#buddy, .teacher-big').forEach(b => b.classList.toggle('talking', on)); }
+  function talking(on, text, opts) {
+    document.querySelectorAll('#buddy, .teacher-big').forEach(b => b.classList.toggle('talking', on));
+    if (window.Face) { if (on && text) Face.start(text, opts); else if (!on) Face.stop(); }
+  }
   window.__setBuddy = setBuddy;
   function showSub(text, lang) {
     $('#subtitle').innerHTML = text ? `<span class="flag">${lang === 'en' ? '🇬🇧' : '🇻🇳'}</span><span class="${lang}">${esc(text)}</span>` : '';
@@ -116,15 +119,17 @@
         talking(false); showSub(s.prompt || '', 'vi');
         const ms = s.pause / rate;
         if (s.karaoke) karaokeStart(s.karaoke, ms * 0.85, my);
+        if (window.Face) Face.lookAt(s.karaoke ? 'page' : 'you');
         setTimeout(() => { if (my === token) { karaokeStop(true); next(); } }, ms);
         return;
       }
       if (!s.vi && !s.en) { next(); return; }
-      talking(true);
       const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
+      talking(true, text, { en: lang === 'en', rate, page: !!s.karaoke });
       showSub(text, lang);
       if (s.karaoke) karaokeStart(s.karaoke, readMs(text) / rate, my);
-      speakOne(text, lang, () => { if (s.karaoke) karaokeStop(true); setTimeout(next, 300 / rate); }, my, s.karaoke ? karaokeBoundary : null);
+      const onWord = ci => { if (window.Face) Face.sync(ci); if (s.karaoke) karaokeBoundary(ci); };
+      speakOne(text, lang, () => { if (s.karaoke) karaokeStop(true); if (window.Face) Face.stop(); setTimeout(next, 300 / rate); }, my, onWord);
     };
     next();
   }

@@ -51,17 +51,16 @@
   function setBuddy(who, mood) {
     const b = document.getElementById('buddy'); if (!b || !window.charSVG) return;
     b.innerHTML = charSVG('co', mood || 'normal');
-    document.querySelectorAll('.teacher-big').forEach(t => { t.innerHTML = charSVG('co', mood || 'normal'); });
     b.title = 'Cô Mai – cô giáo AI';
   }
-  function talking(on) { document.querySelectorAll('#buddy, .teacher-big').forEach(b => b.classList.toggle('talking', on)); }
+  function talking(on) { const b = document.getElementById('buddy'); if (b) b.classList.toggle('talking', on); }
   window.__setBuddy = setBuddy;
   function showSub(text, lang) {
     $('#subtitle').innerHTML = text ? `<span class="flag">${lang === 'en' ? '🇬🇧' : '🇻🇳'}</span><span class="${lang}">${esc(text)}</span>` : '';
   }
-  function stopVoice() { talking(false); karaokeStop(); token++; if (hasTTS) speechSynthesis.cancel(); clearTimeout(advTimer); }
+  function stopVoice() { talking(false); token++; if (hasTTS) speechSynthesis.cancel(); clearTimeout(advTimer); }
 
-  function speakOne(text, lang, cb, my, onWord) {
+  function speakOne(text, lang, cb, my) {
     const est = Math.max(1500, text.length * (lang === 'vi' ? 70 : 80)) / rate;
     const v = pickVoice(lang);
     // Có giọng phù hợp → đọc. Chưa có danh sách giọng → vẫn thử đọc, để trình duyệt tự chọn giọng mặc định theo ngôn ngữ.
@@ -74,57 +73,23 @@
       let fired = false;
       const fin = () => { if (fired) return; fired = true; if (my === token) cb(); };
       u.onend = fin; u.onerror = fin;
-      if (onWord) u.onboundary = e => { if (my === token && e.name === 'word') onWord(e.charIndex); };
       setTimeout(fin, est * 3 + 5000);
       speechSynthesis.speak(u);
     } else setTimeout(() => { if (my === token) cb(); }, est);
   }
   // segs: [{vi:'...'}, {en:'...'}]
-  // ---------- chữ sáng dần theo lời đọc (karaoke) ----------
-  let kar = null;
-  function karaokeStop(finish) {
-    if (!kar) return; clearInterval(kar.timer);
-    if (finish) kar.ws.forEach(w => { w.classList.remove('now'); w.classList.add('done'); });
-    kar = null;
-  }
-  function karaokeStart(sel, ms, my) {
-    karaokeStop();
-    const box = document.querySelector(sel); if (!box) return;
-    const ws = [...box.querySelectorAll('.kw')]; if (!ws.length) return;
-    const show = j => ws.forEach((w, x) => { w.classList.toggle('now', x === j); w.classList.toggle('done', x < j); });
-    let i = 0; show(0);
-    const offs = []; let pos = 0; ws.forEach(w => { offs.push(pos); pos += w.textContent.length + 1; });
-    kar = { ws, show, offs, timer: setInterval(() => { if (my !== token) { karaokeStop(); return; } i++; if (i >= ws.length) karaokeStop(true); else show(i); }, Math.max(180, ms / ws.length)) };
-  }
-  function karaokeBoundary(charIndex) {
-    if (!kar) return; clearInterval(kar.timer);
-    let j = 0; kar.offs.forEach((o, x) => { if (charIndex >= o) j = x; }); kar.show(j);
-  }
-  const readMs = t => String(t).split(/\s+/).length * 650 + 900;
-
   function narrate(segs, done) {
-    stopVoice(); karaokeStop();
+    stopVoice();
     const my = token; let k = 0;
-    segs = (segs || []).filter(s => s && (s.vi || s.en || s.pause || s.reveal));
+    segs = (segs || []).filter(s => s && (s.vi || s.en));
     const next = () => {
       if (my !== token) return;
       if (k >= segs.length) { talking(false); done && done(); return; }
-      const s = segs[k++];
-      if (s.reveal) document.querySelectorAll(s.reveal).forEach(e => e.classList.add('on'));
-      if (s.who || s.mood) setBuddy('co', s.mood);
-      if (s.pause) {               // khoảng lặng để con đọc / trả lời
-        talking(false); showSub(s.prompt || '', 'vi');
-        const ms = s.pause / rate;
-        if (s.karaoke) karaokeStart(s.karaoke, ms * 0.85, my);
-        setTimeout(() => { if (my === token) { karaokeStop(true); next(); } }, ms);
-        return;
-      }
-      if (!s.vi && !s.en) { next(); return; }
       talking(true);
-      const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
+      const s = segs[k++]; const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
+      if (s.who || s.mood) setBuddy('co', s.mood);
       showSub(text, lang);
-      if (s.karaoke) karaokeStart(s.karaoke, readMs(text) / rate, my);
-      speakOne(text, lang, () => { if (s.karaoke) karaokeStop(true); setTimeout(next, 300 / rate); }, my, s.karaoke ? karaokeBoundary : null);
+      speakOne(text, lang, () => setTimeout(next, 300 / rate), my);
     };
     next();
   }
@@ -177,23 +142,10 @@
 
   // ---------- nội dung lời đọc mặc định ----------
   function defaultSay(s) {
-    if (s.type === 'rule') {
-      // Cô đọc từng ví dụ, con đọc theo (listen & repeat)
-      const ex = (s.examples || []).filter(e => /[a-z]/i.test(plain(e.en)));
-      const rep = ex.length ? [{ vi: 'Bây giờ cô đọc, con đọc theo nhé!', mood: 'happy' }] : [];
-      ex.forEach((e, i) => { const t = plain(e.en); rep.push({ en: t, karaoke: '#kar-r' + i }, { pause: readMs(t), karaoke: '#kar-r' + i, prompt: '🎤 Con đọc nào!' }); });
-      return (s.say || []).concat(rep);
-    }
     if (s.say) return s.say;
     if (s.type === 'word') {
-      const a = [{ vi: s.intro || 'Từ mới.' }, { en: s.word }, { en: s.word }, { vi: 'Nghĩa là: ' + s.vi + '.' }];
-      if (s.ex) {
-        a.push({ vi: 'Cô đọc câu nhé.' }, { en: s.ex, karaoke: '#kar-ex' },
-          { vi: 'Con đọc theo cô!', mood: 'happy' }, { pause: readMs(s.ex), karaoke: '#kar-ex', prompt: '🎤 Con đọc to nào!' });
-        if (s.exVi) a.push({ vi: s.exVi });
-      }
-      const ask = askFor(s);
-      if (ask) a.push({ reveal: '.ask-bubble', en: ask.q, mood: 'happy' }, { pause: 3000, prompt: '🎤 Con trả lời đi!' }, { reveal: '.ask-answer', en: ask.a, mood: 'happy' });
+      const a = [{ vi: s.intro || 'Từ mới.' }, { en: s.word }, { vi: 'Nghĩa là: ' + s.vi + '.' }, { en: s.word }];
+      if (s.ex) a.push({ en: s.ex }); if (s.exVi) a.push({ vi: s.exVi });
       if (s.tip) a.push({ vi: 'Mẹo nhớ: ' + s.tip });
       return a;
     }
@@ -211,7 +163,6 @@
     buildProgress(); updateStars();
     const s = scenes[idx];
     setBuddy('co', 'normal');
-    document.querySelector('.player').classList.toggle('has-teacher', s.type === 'word');
     const stage = $('#stage');
     stage.querySelectorAll('.scene').forEach(n => n.remove());
     const sc = el('div', 'scene');
@@ -230,17 +181,6 @@
     }
   }
 
-  const kw = text => String(text).split(/\s+/).map(w => `<span class="kw">${w}</span>`).join(' ');
-  const kwHtml = html => String(html).replace(/<b>(.*?)<\/b>/g, (m, x) => x.split(/\s+/).map(w => '\u0001' + w).join(' '))
-    .replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean)
-    .map(w => w[0] === '\u0001' ? `<span class="kw"><b>${w.slice(1)}</b></span>` : `<span class="kw">${w}</span>`).join(' ');
-  const plain = html => String(html).replace(/<[^>]+>/g, '');
-  function askFor(s) {
-    if (s.ask) return s.ask;
-    if (!s.part) return null;
-    const art = s.word === 'ceiling' ? 'the' : (/^[aeiou]/i.test(s.word) ? 'an' : 'a');
-    return { q: 'What can you see?', a: `I can see ${art} ${s.word}.` };
-  }
   const RENDER = {
     friends(s, sc) {
       sc.appendChild(el('div', 'center teacher-intro', `<div class="cast big">${charSVG('co', 'happy')}</div>
@@ -254,20 +194,16 @@
         <div class="t-sub">${s.sub || ''}</div>`));
     },
     word(s, sc) {
-      const pic = s.part ? houseSVG(s.part) : `<div class="emoji">${s.emoji || '🏠'}</div>`;
-      const ask = askFor(s);
-      sc.appendChild(el('div', 'book', `
-        <div class="page text-page">
-          ${s.group ? `<span class="tag">${s.group}</span>` : '<span class="tag">Từ mới</span>'}
+      const vis = s.part ? houseSVG(s.part) : `<div class="emoji">${s.emoji || '🏠'}</div>`;
+      sc.appendChild(el('div', 'word-wrap', `
+        <div class="word-visual">${vis}</div>
+        <div class="word-info">
+          ${s.group ? `<span class="tag">${s.group}</span>` : ''}
           <div><span class="word-en">${s.word}</span><button class="say-btn" title="Nghe" onclick="__say('${s.word.replace(/'/g, "\\'")}','en')">🔊</button></div>
           <div class="pron">Cách đọc: <b>${s.ipa}</b></div>
           <div class="word-vi">${s.vi}</div>
-          ${s.ex ? `<div class="sentence" id="kar-ex">${kw(s.ex)}</div><div class="sentence-vi">→ ${s.exVi || ''}</div>` : ''}
+          ${s.ex ? `<div class="ex">${s.ex}<div class="vi">→ ${s.exVi || ''}</div></div>` : ''}
           ${s.tip ? `<div class="tip">💡 ${s.tip}</div>` : ''}
-          <div class="teacher-big">${charSVG('co', 'normal')}</div>
-        </div>
-        <div class="page pic-page">${pic}
-          ${ask ? `<div class="ask-bubble">${ask.q}</div><div class="ask-answer">🎤 ${ask.a}</div>` : ''}
         </div>`));
     },
     rule(s, sc) {
@@ -278,7 +214,7 @@
         <h2>${s.title}</h2>
         ${s.formula ? `<div class="formula">${s.formula}</div>` : ''}
         ${rope}
-        <ul>${(s.examples || []).map((e, i) => `<li><span class="sentence small-s" id="kar-r${i}">${kwHtml(e.en)}</span><span class="vi">→ ${e.vi}</span></li>`).join('')}</ul>
+        <ul>${(s.examples || []).map(e => `<li>${e.en}<span class="vi">→ ${e.vi}</span></li>`).join('')}</ul>
         ${s.note ? `<div class="note-rule">💡 ${s.note}</div>` : ''}`));
     },
     read(s, sc) {

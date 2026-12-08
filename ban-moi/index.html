@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mới – Học tiếng Anh cùng Thám tử nhí</title>
+<link rel="stylesheet" href="assets/style.css?v=202612080906">
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="mascot cast" id="heroCast"></div>
+    <div>
+      <h1>Học tiếng Anh cùng Thám tử nhí <span style="font-size:.5em;background:#6d3fc0;color:#fff;padding:3px 10px;border-radius:99px;vertical-align:middle">Bản mới · đọc sách cùng cô</span></h1>
+      <p>Mỗi tuần một chủ đề · 7 ngày · mỗi ngày 30–45 phút.<br>Chọn tuần để bắt đầu học nhé!</p>
+    </div>
+  </div>
+  <div class="days" id="weeks"></div>
+  <p class="small" style="text-align:center">Nội dung dựa trên tài liệu học của từng tuần. Dùng cho mục đích học tập trong gia đình.</p>
+</div>
+<script src="assets/characters.js?v=202612080906"></script>
+<script src="weeks.js?v=202612080906"></script>
+<script>
+(function(){
+  const box=document.getElementById('weeks');
+  WEEKS.forEach(w=>{
+    let s={}; try{s=JSON.parse(localStorage.getItem('progress-'+w.id))||{}}catch(e){}
+    const done=Object.values(s).filter(d=>d&&d.finished).length;
+    const a=document.createElement('a'); a.className='day-card'; a.href=w.id+'/';
+    a.innerHTML=`<div class="num">Tuần ${String(w.num).padStart(2,'0')}</div><div class="em">${w.emoji}</div><h3>${w.title}</h3><div class="topic">${w.unit}<br>${w.topic}</div><div class="status">${done?`✅ ${done}/7 ngày`:'▶ Bắt đầu'}</div>`;
+    box.appendChild(a);
+  });
+})();
+</script>
+<script>document.getElementById("heroCast").innerHTML=charSVG("co","happy");</script>
+</body>
+</html>

@@ -210,39 +210,3 @@ svg.teacher .m-open{opacity:0}
 @keyframes lips{from{opacity:0}to{opacity:1}}
 @keyframes nod{0%,100%{transform:rotate(0)}50%{transform:rotate(-2deg) translateY(-2px)}}
 @media (max-width:760px){.buddy{width:64px;flex-basis:64px}.buddy svg.char{width:64px}.cast.big svg.char{width:130px}}
-
-/* ---------- Kiểu "đọc sách tranh cùng cô" ---------- */
-.book{display:flex;gap:0;flex:1;min-height:100%;border-radius:14px;overflow:hidden;box-shadow:0 0 0 3px #e8dcc8}
-.book .page{flex:1 1 50%;position:relative;padding:18px 20px}
-.book .text-page{background:#fff;padding-right:150px;display:flex;flex-direction:column;gap:2px}
-.book .pic-page{background:#f2f7ff;display:flex;align-items:center;justify-content:center;flex-direction:column}
-.book .pic-page svg.house{max-width:100%}
-.book .pic-page .emoji{font-size:150px;animation:pop .6s ease}
-.teacher-big{position:absolute;right:4px;bottom:0;width:140px}
-.teacher-big svg.char{width:140px}
-.teacher-big.talking svg.teacher{animation:nod 1.6s ease-in-out infinite}
-.teacher-big.talking svg.teacher .m-open{animation:lips .22s steps(2) infinite alternate}
-.teacher-big.talking svg.teacher .m-closed{animation:lips .22s steps(2) infinite alternate-reverse}
-.player.has-teacher .buddy{visibility:hidden}
-.sentence{font-size:30px;font-weight:700;margin-top:12px;line-height:1.5;letter-spacing:.02em}
-.sentence.small-s{font-size:21px;margin-top:0;font-weight:500}
-.sentence-vi{color:var(--muted);font-size:17px}
-.kw{border-radius:8px;padding:0 3px;transition:background .15s,color .15s}
-.kw.now{background:var(--yellow);color:#2b2140;box-shadow:0 3px 0 #d4a900}
-.kw.done{color:#2559b5}
-.ask-bubble,.ask-answer{opacity:0;transform:scale(.6);transition:all .35s cubic-bezier(.3,1.6,.5,1)}
-.ask-bubble.on,.ask-answer.on{opacity:1;transform:scale(1)}
-.ask-bubble{position:absolute;left:14px;top:14px;background:#6d3fc0;color:#fff;font-weight:800;font-size:22px;border-radius:22px;padding:8px 18px;box-shadow:0 5px 0 #4c2a8a}
-.ask-bubble::after{content:'';position:absolute;left:26px;bottom:-14px;border:9px solid transparent;border-top:14px solid #6d3fc0;border-bottom:0}
-.ask-answer{position:absolute;right:14px;bottom:14px;background:#fff;border:3px solid var(--green);color:#126b47;font-weight:800;font-size:21px;border-radius:16px;padding:6px 14px;box-shadow:0 4px 0 #b7e4cd}
-@media (max-width:760px){
-  .book{flex-direction:column}
-  .book .text-page{padding-right:96px}
-  .teacher-big,.teacher-big svg.char{width:92px}
-  .sentence{font-size:22px}
-  .book .pic-page{min-height:0;order:-1;padding:10px}
-  .book .pic-page svg.house{width:100%;height:auto;max-height:200px}
-  .stage:has(.book){overflow-y:auto}
-  .book .pic-page .emoji{font-size:100px}
-  .ask-bubble{font-size:17px}.ask-answer{font-size:16px}
-}

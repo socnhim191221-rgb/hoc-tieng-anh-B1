@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài học</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a href="index.html">🏠 Tuần 01</a>
+    <div class="title" id="dayTitle"></div>
+    <span class="stars" id="stars">⭐ 0</span>
+  </div>
+  <div class="player">
+    <div class="stage" id="stage"></div>
+    <div class="subtitle" id="subtitle"></div>
+    <div class="controls">
+      <button class="cbtn" id="prevBtn" title="Cảnh trước (←)">⏮</button>
+      <button class="cbtn play" id="playBtn" title="Phát / Dừng (phím cách)">▶</button>
+      <button class="cbtn" id="nextBtn" title="Cảnh sau (→)">⏭</button>
+      <button class="cbtn" id="replayBtn" title="Nghe lại cảnh này">🔁</button>
+      <div class="progress" id="progress"></div>
+      <button class="cbtn" id="muteBtn" title="Tắt / bật tiếng">🔊</button>
+      <select class="cbtn" id="rate" title="Tốc độ">
+        <option value="0.8">🐢 Chậm</option>
+        <option value="1" selected>Vừa</option>
+        <option value="1.2">🐇 Nhanh</option>
+      </select>
+    </div>
+  </div>
+  <p class="small">Mẹo: ✎ trên thanh tiến trình là chỗ video dừng để con làm bài. Bấm 🔊 cạnh từ mới để nghe lại. ·
+    <a href="#" id="resetDay">Làm lại ngày này từ đầu</a></p>
+</div>
+<script src="house.js"></script>
+<script src="days.js"></script>
+<script src="../assets/player.js"></script>
+</body>
+</html>

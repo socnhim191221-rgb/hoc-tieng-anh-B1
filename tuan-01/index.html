@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thám tử nhà cửa – Tiếng Anh Tuần 01</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 10px"><a href="../index.html" style="font-weight:700;text-decoration:none">← Tất cả các tuần</a></p>
+  <div class="hero">
+    <div class="mascot">🕵️</div>
+    <div>
+      <h1>Thám tử nhà cửa 🏠</h1>
+      <p>Tiếng Anh Tuần 01 · Unit 1 – <b>How we live</b><br>7 ngày · mỗi ngày 30–45 phút · cuối tuần nhận huy hiệu <b>Master Detective</b> 🏅</p>
+    </div>
+  </div>
+
+  <div class="days" id="days"></div>
+
+  <div class="box">
+    <h2>👨‍👩‍👧 Hướng dẫn cho phụ huynh</h2>
+    <ul>
+      <li>Mỗi ngày là một <b>video bài giảng</b>: bấm ▶, máy tự đọc (tiếng Việt + tiếng Anh) và hiện phụ đề.</li>
+      <li>Sau mỗi phần ngữ pháp, video <b>tự dừng</b> để con làm vài câu. Sai thì có gợi ý; sai 3 lần mới hiện đáp án.</li>
+      <li>Những chỗ ghi <b>"Phụ huynh ơi!"</b> cần bố mẹ bật audio/video trong sách (Track 1.01–1.04, Video 1.01).</li>
+      <li>Nên dùng <b>Chrome, Edge hoặc Safari</b>. Nếu không nghe thấy giọng tiếng Việt: Windows → <i>Settings › Time &amp; Language › Speech</i> thêm giọng Tiếng Việt; điện thoại thường đã có sẵn. Không có giọng thì con vẫn đọc được phụ đề.</li>
+      <li>Kết quả được lưu ngay trên máy này (không gửi đi đâu).</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>📊 Báo cáo học tập</h2>
+    <table class="report" id="report"></table>
+    <p class="small"><a href="#" id="resetAll">Xóa toàn bộ kết quả</a></p>
+  </div>
+  <p class="small" style="text-align:center">Nội dung dựa trên tài liệu Tuần 01 (SB tr.10–13 · WB tr.4–7). Dùng cho mục đích học tập trong gia đình.</p>
+</div>
+<script src="house.js"></script>
+<script src="days.js"></script>
+<script>
+(function(){
+  const KEY='progress-'+WEEK.id;
+  let store={}; try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+  const daysEl=document.getElementById('days'), rep=document.getElementById('report');
+  rep.innerHTML='<tr><th>Ngày</th><th>Trạng thái</th><th>Đúng ngay lần đầu</th><th>Cần ôn lại</th></tr>';
+  let sumOk=0,sumN=0,finished=0;
+  DAYS.forEach(d=>{
+    const r=store[d.day]||{first:{},wrongs:{}};
+    const keys=Object.keys(r.first||{}); const ok=keys.filter(k=>r.first[k]).length; const n=keys.length;
+    sumOk+=ok; sumN+=n; if(r.finished) finished++;
+    const status=r.finished?'✅ Đã học xong':(n?'⏳ Đang học':'🔒 Chưa học');
+    const a=document.createElement('a'); a.className='day-card'; a.href='lesson.html?day='+d.day;
+    a.innerHTML=`<div class="num">Ngày ${d.day}</div><div class="em">${d.emoji}</div><h3>${d.title}</h3><div class="topic">${d.topic}</div><div class="status">${status}${n?` · ⭐ ${ok}`:''}</div>`;
+    daysEl.appendChild(a);
+    const w=Object.values(r.wrongs||{});
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><b>${d.day}</b>. ${d.title}</td><td>${status}</td><td>${n?ok+'/'+n+' ('+Math.round(ok*100/n)+'%)':'–'}</td><td class="small">${w.length?w.map(x=>x.replace(/</g,'&lt;')).join('<br>'):'–'}</td>`;
+    rep.appendChild(tr);
+  });
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><b>Cả tuần</b></td><td>${finished}/7 ngày (${Math.round(finished*100/7)}%)</td><td><b>${sumN?sumOk+'/'+sumN+' ('+Math.round(sumOk*100/sumN)+'%)':'–'}</b></td><td></td>`;
+  rep.appendChild(tr);
+  document.getElementById('resetAll').onclick=e=>{e.preventDefault(); if(confirm('Xóa toàn bộ kết quả 7 ngày?')){localStorage.removeItem(KEY);location.reload();}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+// Trình phát "video bài giảng": cảnh + giọng đọc + phụ đề + dừng để làm bài
+(function () {
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const params = new URLSearchParams(location.search);
+  const dayNum = parseInt(params.get('day') || '1', 10);
+  const day = window.DAYS.find(d => d.day === dayNum) || window.DAYS[0];
+  const scenes = day.scenes;
+
+  // ---------- lưu kết quả ----------
+  const KEY = 'progress-' + ((window.WEEK && window.WEEK.id) || 'tuan-01');
+  const loadStore = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  let store = loadStore();
+  store[day.day] = store[day.day] || { first: {}, wrongs: {}, finished: false, last: 0 };
+  const rec = store[day.day];
+  const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+
+  // ---------- giọng đọc ----------
+  let voices = [];
+  const hasTTS = 'speechSynthesis' in window;
+  const loadVoices = () => { voices = hasTTS ? speechSynthesis.getVoices() : []; };
+  if (hasTTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  const pickVoice = lang => {
+    if (!voices.length) return null;
+    if (lang === 'en') return voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+    return voices.find(v => /^vi/i.test(v.lang));
+  };
+
+  let idx = 0, playing = false, muted = false, rate = 1, token = 0, advTimer = null;
+
+  function showSub(text, lang) {
+    $('#subtitle').innerHTML = text ? `<span class="flag">${lang === 'en' ? '🇬🇧' : '🇻🇳'}</span><span class="${lang}">${esc(text)}</span>` : '';
+  }
+  function stopVoice() { token++; if (hasTTS) speechSynthesis.cancel(); clearTimeout(advTimer); }
+
+  function speakOne(text, lang, cb, my) {
+    const est = Math.max(1500, text.length * (lang === 'vi' ? 70 : 80)) / rate;
+    const v = pickVoice(lang);
+    if (!muted && hasTTS && v) {
+      const u = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, '...'));
+      u.voice = v; u.lang = v.lang; u.rate = (lang === 'en' ? 0.85 : 1) * rate;
+      let fired = false;
+      const fin = () => { if (fired) return; fired = true; if (my === token) cb(); };
+      u.onend = fin; u.onerror = fin;
+      setTimeout(fin, est * 3 + 5000);
+      speechSynthesis.speak(u);
+    } else setTimeout(() => { if (my === token) cb(); }, est);
+  }
+  // segs: [{vi:'...'}, {en:'...'}]
+  function narrate(segs, done) {
+    stopVoice();
+    const my = token; let k = 0;
+    segs = (segs || []).filter(s => s && (s.vi || s.en));
+    const next = () => {
+      if (my !== token) return;
+      if (k >= segs.length) { done && done(); return; }
+      const s = segs[k++]; const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
+      showSub(text, lang);
+      speakOne(text, lang, () => setTimeout(next, 300 / rate), my);
+    };
+    next();
+  }
+  function sayNow(text, lang) { narrate([lang === 'en' ? { en: text } : { vi: text }]); }
+  window.__say = sayNow;
+
+  // ---------- hiệu ứng ----------
+  function confetti() {
+    const em = ['⭐', '🎉', '✨', '🌟', '🏠', '🕵️'];
+    for (let i = 0; i < 16; i++) {
+      const c = el('div', 'confetti', em[i % em.length]);
+      c.style.left = (window.innerWidth / 2) + 'px'; c.style.top = (window.innerHeight / 2) + 'px';
+      c.style.setProperty('--dx', (Math.random() * 600 - 300) + 'px');
+      c.style.setProperty('--dy', (Math.random() * -400 - 50) + 'px');
+      document.body.appendChild(c); setTimeout(() => c.remove(), 1300);
+    }
+  }
+  const PRAISE = ['Tuyệt vời! 🌟', 'Giỏi quá! 👏', 'Thám tử xuất sắc! 🕵️', 'Chính xác! 🎉', 'Con làm đúng rồi! ⭐'];
+  const HINTS = ['Gần đúng rồi! Con thử lại nhé 💪', 'Chưa đúng đâu, đọc kỹ lại một lần nữa nhé 🔍'];
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+
+  function updateStars() {
+    const n = Object.values(rec.first).filter(Boolean).length;
+    $('#stars').textContent = '⭐ ' + n;
+  }
+
+  // ---------- thanh tiến trình ----------
+  function buildProgress() {
+    const p = $('#progress'); p.innerHTML = '';
+    scenes.forEach((s, i) => {
+      const seg = el('div', 'seg ' + s.type + (i < idx ? ' done' : '') + (i === idx ? ' cur' : ''));
+      seg.title = (i + 1) + '. ' + (s.label || s.title || s.word || s.type);
+      seg.onclick = () => go(i);
+      p.appendChild(seg);
+    });
+  }
+
+  function setPlaying(v) {
+    playing = v;
+    $('#playBtn').textContent = v ? '⏸' : '▶';
+    if (!v) stopVoice();
+  }
+
+  function go(i, keepPlaying) {
+    if (i < 0 || i >= scenes.length) return;
+    idx = i; rec.last = i; save();
+    render(keepPlaying);
+  }
+  function next() { if (idx < scenes.length - 1) go(idx + 1, true); else setPlaying(false); }
+
+  // ---------- nội dung lời đọc mặc định ----------
+  function defaultSay(s) {
+    if (s.say) return s.say;
+    if (s.type === 'word') {
+      const a = [{ vi: s.intro || 'Từ mới.' }, { en: s.word }, { vi: 'Nghĩa là: ' + s.vi + '.' }, { en: s.word }];
+      if (s.ex) a.push({ en: s.ex }); if (s.exVi) a.push({ vi: s.exVi });
+      if (s.tip) a.push({ vi: 'Mẹo nhớ: ' + s.tip });
+      return a;
+    }
+    if (s.type === 'quiz') return [{ vi: s.intro || 'Dừng lại một chút! Thám tử ơi, con làm vài câu nhé.' }];
+    if (s.type === 'speak') return [{ vi: 'Đến lượt con nói!' }, s.promptEn ? { en: s.promptEn } : null, { vi: s.promptVi }];
+    if (s.type === 'note') return [{ vi: s.text.replace(/<[^>]+>/g, '') }];
+    if (s.type === 'game') return [{ vi: s.intro || 'Trò chơi! Con hãy nối mỗi từ tiếng Anh với nghĩa tiếng Việt.' }];
+    if (s.type === 'summary') return [{ vi: 'Tổng kết bài hôm nay.' }].concat((s.points || []).map(p => ({ vi: p.replace(/<[^>]+>/g, '') })));
+    return [];
+  }
+
+  // ---------- vẽ cảnh ----------
+  function render(keepPlaying) {
+    stopVoice(); showSub('');
+    buildProgress(); updateStars();
+    const s = scenes[idx];
+    const stage = $('#stage');
+    stage.querySelectorAll('.scene').forEach(n => n.remove());
+    const sc = el('div', 'scene');
+    stage.appendChild(sc);
+    const interactive = ['quiz', 'speak', 'note', 'game', 'summary'].includes(s.type);
+    const R = RENDER[s.type] || RENDER.title;
+    R(s, sc);
+    $('#prevBtn').disabled = idx === 0;
+    $('#nextBtn').disabled = idx === scenes.length - 1;
+    if (keepPlaying === undefined) keepPlaying = playing;
+    if (keepPlaying) {
+      playing = true; $('#playBtn').textContent = '⏸';
+      narrate(defaultSay(s), () => {
+        if (!interactive && playing) advTimer = setTimeout(next, 900 / rate);
+      });
+    }
+  }
+
+  const RENDER = {
+    title(s, sc) {
+      sc.appendChild(el('div', 'center', `
+        <div class="mascot-big">${s.emoji || '🕵️'}</div>
+        <div class="t-title">${s.title}</div>
+        <div class="t-sub">${s.sub || ''}</div>`));
+    },
+    word(s, sc) {
+      const vis = s.part ? houseSVG(s.part) : `<div class="emoji">${s.emoji || '🏠'}</div>`;
+      sc.appendChild(el('div', 'word-wrap', `
+        <div class="word-visual">${vis}</div>
+        <div class="word-info">
+          ${s.group ? `<span class="tag">${s.group}</span>` : ''}
+          <div><span class="word-en">${s.word}</span><button class="say-btn" title="Nghe" onclick="__say('${s.word.replace(/'/g, "\\'")}','en')">🔊</button></div>
+          <div class="pron">Cách đọc: <b>${s.ipa}</b></div>
+          <div class="word-vi">${s.vi}</div>
+          ${s.ex ? `<div class="ex">${s.ex}<div class="vi">→ ${s.exVi || ''}</div></div>` : ''}
+          ${s.tip ? `<div class="tip">💡 ${s.tip}</div>` : ''}
+        </div>`));
+    },
+    rule(s, sc) {
+      const rope = s.rope ? `<div class="rope-box"><div class="rope"></div><div class="rope-label">🧵 ${s.rope.long}</div>
+        <div class="scissor">✂️</div><div class="cut-label">✂️ ${s.rope.short}</div></div>` : '';
+      sc.appendChild(el('div', 'rule', `
+        <span class="tag">${s.tag || 'Ngữ pháp'}</span>
+        <h2>${s.title}</h2>
+        ${s.formula ? `<div class="formula">${s.formula}</div>` : ''}
+        ${rope}
+        <ul>${(s.examples || []).map(e => `<li>${e.en}<span class="vi">→ ${e.vi}</span></li>`).join('')}</ul>
+        ${s.note ? `<div class="note-rule">💡 ${s.note}</div>` : ''}`));
+    },
+    read(s, sc) {
+      sc.appendChild(el('div', '', `<span class="tag">${s.tag || 'Đọc hiểu'}</span><h2 style="margin:4px 0;color:var(--brand)">${s.title}</h2>
+        ${(s.lines || []).map(l => `<div class="passage">${l.en}${l.vi ? `<div class="small">→ ${l.vi}</div>` : ''}</div>`).join('')}`));
+    },
+    note(s, sc) {
+      const c = el('div', 'center', `<div class="parent-card">👨‍👩‍👧 <b>Phụ huynh ơi!</b><br>${s.text}</div>`);
+      const b = el('button', 'btn green', s.btn || 'Xong rồi, học tiếp ▶'); b.style.marginTop = '16px';
+      b.onclick = () => go(idx + 1, true);
+      c.appendChild(b); sc.appendChild(c);
+    },
+    speak(s, sc) {
+      const c = el('div', 'speak-card', `<span class="tag">🎤 Con nói</span>
+        ${s.promptEn ? `<div class="prompt">${s.promptEn}</div>` : ''}
+        <div style="font-size:21px">${s.promptVi}</div>
+        ${s.frame ? `<div class="ex" style="margin-top:10px">Mẫu: <b>${s.frame}</b></div>` : ''}
+        <div class="model">✨ ${s.model || ''}${s.modelVi ? `<div class="small">→ ${s.modelVi}</div>` : ''}</div>`);
+      const row = el('div', 'choices');
+      if (s.model) { const m = el('button', 'btn ghost', '👀 Xem câu mẫu'); m.onclick = () => { c.querySelector('.model').classList.add('on'); sayNow(s.model.replace(/<[^>]+>/g, ''), 'en'); }; row.appendChild(m); }
+      const d = el('button', 'btn green', 'Con nói xong rồi ✓'); d.onclick = () => { confetti(); go(idx + 1, true); };
+      row.appendChild(d); c.appendChild(row); sc.appendChild(c);
+    },
+    summary(s, sc) {
+      rec.finished = true; save();
+      const total = countFirst();
+      const box = el('div', '', `<span class="tag">Tổng kết</span>
+        <h2 style="margin:4px 0;color:var(--brand)">🎒 Hôm nay con đã học</h2>
+        <ul class="sum-list">${(s.points || []).map(p => `<li>✅ ${p}</li>`).join('')}</ul>
+        ${s.homework ? `<div class="tip">📝 <b>Bài về nhà:</b> ${s.homework}</div>` : ''}
+        ${s.next ? `<div class="ex" style="margin-top:8px">🔜 <b>Ngày mai:</b> ${s.next}</div>` : ''}
+        <div class="parent-card" style="margin-top:12px;font-size:17px">📊 <b>Cho phụ huynh:</b> đúng ngay lần đầu <b>${total.ok}/${total.n}</b> câu.
+          ${total.wrong.length ? `<br>Câu cần ôn lại: <i>${total.wrong.map(esc).join(' · ')}</i>` : '<br>Không có câu sai. Xuất sắc!'}</div>`);
+      if (s.test) {
+        const t = testScore();
+        const pass = t.ok >= (s.pass || 20);
+        box.prepend(el('div', 'center', `<div class="badge">${pass ? '🏅' : '💪'}</div>
+          <div class="t-title" style="font-size:30px">Mini-test: ${t.ok}/${t.n} điểm</div>
+          <div class="t-sub">${pass ? 'Con đạt huy hiệu MASTER DETECTIVE!' : 'Con cố lên! Ôn lại câu sai rồi làm lại nhé.'}</div>`));
+        if (pass) setTimeout(confetti, 300);
+      }
+      const row = el('div', 'choices');
+      const h = el('a', 'btn blue', '🏠 Về trang chủ'); h.href = 'index.html'; h.style.textDecoration = 'none';
+      row.appendChild(h);
+      if (day.day < 7) { const n = el('a', 'btn', `Ngày ${day.day + 1} ▶`); n.href = 'lesson.html?day=' + (day.day + 1); n.style.textDecoration = 'none'; row.appendChild(n); }
+      box.appendChild(row); sc.appendChild(box);
+    },
+    game(s, sc) {
+      const box = el('div', '', `<span class="tag">🎮 Trò chơi</span><h2 style="margin:4px 0;color:var(--brand)">${s.title || 'Nối từ'}</h2><div class="qvi">${s.help || 'Bấm một ô bên trái, rồi bấm nghĩa đúng bên phải.'}</div>`);
+      const m = el('div', 'match'); const L = el('div', 'col'), Rr = el('div', 'col');
+      const pairs = s.pairs.map((p, i) => ({ a: p[0], b: p[1], i }));
+      const right = pairs.slice().sort(() => Math.random() - .5);
+      let sel = null, done = 0, misses = 0;
+      pairs.forEach(p => { const b = el('button', 'mbtn', p.a); b.onclick = () => { if (b.classList.contains('ok')) return; L.querySelectorAll('.mbtn').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = { p, b }; if (/^[A-Za-z]/.test(p.a)) sayNow(p.a, 'en'); }; L.appendChild(b); });
+      right.forEach(p => {
+        const b = el('button', 'mbtn', p.b);
+        b.onclick = () => {
+          if (!sel || b.classList.contains('ok')) return;
+          if (sel.p.i === p.i) {
+            b.classList.add('ok'); sel.b.classList.add('ok'); sel.b.classList.remove('sel'); sel = null; done++;
+            if (done === pairs.length) {
+              confetti();
+              const fin = el('div', 'feedback ok', `${misses === 0 ? 'Hoàn hảo! Không sai câu nào 🌟' : 'Hoàn thành! 🎉'}`);
+              const nb = el('button', 'btn green', 'Tiếp tục ▶'); nb.style.marginLeft = '10px'; nb.onclick = () => go(idx + 1, true);
+              fin.appendChild(nb); box.appendChild(fin); sayNow(misses === 0 ? 'Hoàn hảo!' : 'Hoàn thành rồi!', 'vi');
+            }
+          } else { misses++; b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 450); }
+        };
+        Rr.appendChild(b);
+      });
+      m.appendChild(L); m.appendChild(Rr); box.appendChild(m); sc.appendChild(box);
+    },
+    quiz(s, sc) {
+      let k = 0;
+      const root = el('div', ''); sc.appendChild(root);
+      const showItem = () => {
+        root.innerHTML = '';
+        if (k >= s.items.length) {
+          const d = el('div', 'center', `<div class="mascot-big">🎉</div><div class="t-title" style="font-size:32px">Xong phần luyện tập!</div>`);
+          const b = el('button', 'btn green', 'Học tiếp ▶'); b.onclick = () => go(idx + 1, true);
+          d.appendChild(b); root.appendChild(d); sayNow('Con làm tốt lắm! Mình học tiếp nhé.', 'vi'); return;
+        }
+        const it = s.items[k]; const qid = idx + '-' + k; let tries = 0, finished = false;
+        root.appendChild(el('div', 'qhead', `<span class="qtitle">${s.test ? '📝 ' : '✏️ '}${s.title || 'Luyện tập'}</span><span class="qcount">Câu ${k + 1}/${s.items.length}</span>`));
+        const body = el('div', 'qbody'); root.appendChild(body);
+        if (it.part) body.appendChild(el('div', 'vis', houseSVG(it.part, { label: false })));
+        if (it.emoji) body.appendChild(el('div', 'vis center', `<div style="font-size:90px">${it.emoji}</div>`));
+        const main = el('div', 'main'); body.appendChild(main);
+        if (it.passage) main.appendChild(el('div', 'passage', it.passage));
+        if (it.q) main.appendChild(el('div', 'qtext', it.q.replace(/_{2,}/g, '<span class="gap">_____</span>')));
+        if (it.vi) main.appendChild(el('div', 'qvi', it.vi));
+        const fb = el('div', ''); const area = el('div', '');
+        main.appendChild(area); main.appendChild(fb);
+
+        const norm = x => String(x).toLowerCase().replace(/[’']/g, "'").replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ').trim();
+        const answers = [].concat(it.answer).map(norm);
+        const nextBtn = () => { const b = el('button', 'btn blue', k + 1 < s.items.length ? 'Câu tiếp ▶' : 'Xong ▶'); b.style.marginLeft = '10px'; b.onclick = () => { k++; showItem(); }; return b; };
+        const shownAnswer = [].concat(it.answer)[0];
+        const check = (val, btn) => {
+          if (finished) return false;
+          const ok = answers.includes(norm(val));
+          if (rec.first[qid] === undefined) { rec.first[qid] = ok; if (!ok) rec.wrongs[qid] = (it.q || it.vi || '').replace(/<[^>]+>/g, '').replace(/_{2,}/g, '___') + ' → ' + shownAnswer; save(); }
+          if (ok) {
+            finished = true; updateStars(); confetti();
+            if (btn) btn.classList.add('right');
+            const p = rnd(PRAISE);
+            fb.className = 'feedback ok'; fb.innerHTML = p + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            fb.appendChild(nextBtn()); sayNow(p.replace(/[^\p{L}\s!,]/gu, ''), 'vi');
+            return true;
+          }
+          tries++;
+          if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+          if (s.test || tries >= 3) {
+            finished = true;
+            fb.className = 'feedback show'; fb.innerHTML = `Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            fb.appendChild(nextBtn()); sayNow('Không sao đâu, mình xem đáp án nhé.', 'vi');
+          } else {
+            const h = tries === 1 ? (it.hint || rnd(HINTS)) : (it.hint2 || it.hint || rnd(HINTS));
+            fb.className = 'feedback hint'; fb.innerHTML = '🔍 ' + h; sayNow(h.replace(/<[^>]+>/g, ''), 'vi');
+          }
+          return false;
+        };
+
+        if (it.kind === 'mc') {
+          const ch = el('div', 'choices');
+          it.choices.forEach(c => { const b = el('button', 'choice' + (it.wide ? ' wide' : ''), c); b.onclick = () => check(c, b); ch.appendChild(b); });
+          area.appendChild(ch);
+        } else if (it.kind === 'fill') {
+          const f = el('div', 'fill choices', `<input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Gõ câu trả lời…">`);
+          const b = el('button', 'btn', 'Kiểm tra ✓'); f.appendChild(b); area.appendChild(f);
+          const inp = f.querySelector('input'); setTimeout(() => inp.focus(), 50);
+          const go2 = () => { if (inp.value.trim()) { check(inp.value); if (!finished) inp.select(); } };
+          b.onclick = go2; inp.onkeydown = e => { if (e.key === 'Enter') go2(); };
+        } else if (it.kind === 'order') {
+          const words = (it.words || shownAnswer.split(' ')).slice().sort(() => Math.random() - .5);
+          const line = el('div', 'tokens answer-line'); const pool = el('div', 'tokens');
+          const built = [];
+          const redraw = () => {
+            line.innerHTML = ''; built.forEach((w, i) => { const t = el('button', 'token', w); t.onclick = () => { built.splice(i, 1); pool.appendChild(mk(w)); redraw(); }; line.appendChild(t); });
+          };
+          const mk = w => { const t = el('button', 'token', w); t.onclick = () => { built.push(w); t.remove(); redraw(); }; return t; };
+          words.forEach(w => pool.appendChild(mk(w)));
+          const b = el('button', 'btn', 'Kiểm tra ✓'); b.onclick = () => { if (built.length) check(built.join(' ')); };
+          area.appendChild(el('div', 'qvi', 'Bấm các từ theo đúng thứ tự:')); area.appendChild(line); area.appendChild(pool); area.appendChild(b);
+        }
+        // đọc câu hỏi
+        if (playing || k > 0) {
+          const segs = [];
+          if (it.vi) segs.push({ vi: it.vi.replace(/<[^>]+>/g, '') });
+          if (it.q && it.speakQ !== false) segs.push(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(it.q) ? { vi: it.q.replace(/<[^>]+>/g, '') } : { en: it.q.replace(/<[^>]+>/g, '') });
+          narrate(segs);
+        }
+      };
+      if (playing) narrate(defaultSay(s), showItem); else showItem();
+    }
+  };
+
+  function countFirst() {
+    const keys = Object.keys(rec.first);
+    return { n: keys.length, ok: keys.filter(k => rec.first[k]).length, wrong: Object.values(rec.wrongs) };
+  }
+  function testScore() {
+    let n = 0, ok = 0;
+    scenes.forEach((s, i) => { if (s.type === 'quiz' && s.test) s.items.forEach((_, k) => { n++; if (rec.first[i + '-' + k]) ok++; }); });
+    return { n, ok };
+  }
+
+  // ---------- điều khiển ----------
+  function init() {
+    document.title = `Ngày ${day.day} – ${day.title}`;
+    $('#dayTitle').textContent = `Ngày ${day.day}: ${day.title}`;
+    $('#playBtn').onclick = () => { if (playing) setPlaying(false); else { playing = true; render(true); } };
+    $('#prevBtn').onclick = () => go(idx - 1);
+    $('#nextBtn').onclick = () => go(idx + 1);
+    $('#replayBtn').onclick = () => { playing = true; render(true); };
+    $('#muteBtn').onclick = () => { muted = !muted; $('#muteBtn').textContent = muted ? '🔇' : '🔊'; if (muted && hasTTS) speechSynthesis.cancel(); };
+    $('#rate').onchange = e => { rate = parseFloat(e.target.value); };
+    $('#resetDay').onclick = () => { if (confirm('Làm lại từ đầu ngày này? Kết quả của ngày này sẽ bị xóa.')) { store[day.day] = { first: {}, wrongs: {}, finished: false, last: 0 }; save(); location.reload(); } };
+    idx = Math.min(rec.last || 0, scenes.length - 1);
+    render(false);
+    const ov = el('div', 'overlay', `<button class="big-play" aria-label="Bắt đầu">▶</button>
+      <p><b>Ngày ${day.day}: ${day.title}</b><br>Bấm ▶ để bắt đầu. Video sẽ tự đọc và tự dừng khi đến phần luyện tập.</p>
+      ${idx > 0 ? `<p class="small" style="color:#ddd">Con đang học dở ở cảnh ${idx + 1}/${scenes.length}. <a href="#" id="fromStart" style="color:#ffe27a">Học lại từ đầu</a></p>` : ''}
+      ${hasTTS ? '' : '<p class="small" style="color:#ffb4b4">Trình duyệt này không có giọng đọc – con đọc phụ đề nhé.</p>'}`);
+    $('#stage').appendChild(ov);
+    ov.querySelector('.big-play').onclick = () => { ov.remove(); playing = true; render(true); };
+    const fs = ov.querySelector('#fromStart'); if (fs) fs.onclick = e => { e.preventDefault(); ov.remove(); idx = 0; playing = true; render(true); };
+    document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); } if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
+  }
+  init();
+})();

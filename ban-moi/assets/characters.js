@@ -1,4 +1,4 @@
-// Cô giáo "Cô Mai" – chân dung vẽ bằng SVG (nhân vật tự thiết kế), cử động như người thật:
+// Cô giáo nước ngoài "Miss Anna" – chân dung vẽ bằng SVG (nhân vật tự thiết kế), cử động như người thật:
 // chớp mắt, đảo mắt, khẩu hình miệng theo từng âm, nghiêng đầu, nhướng mày khi hỏi, thở nhẹ.
 // Tâm trạng: normal · happy · think · oops
 (function () {
@@ -35,7 +35,7 @@
       <clipPath id="${id}"><path d="M${cx - 12} 112 q12 -10 24 0 q-12 8 -24 0z"/></clipPath>
       <path d="M${cx - 12} 112 q12 -10 24 0 q-12 8 -24 0z" fill="#fbfaf7"/>
       <g clip-path="url(#${id})"><g class="gaze">
-        <circle cx="${cx}" cy="111" r="6.3" fill="#5a3a22"/><circle cx="${cx}" cy="111" r="4.4" fill="#3a2414"/>
+        <circle cx="${cx}" cy="111" r="6.3" fill="#3f7fc4"/><circle cx="${cx}" cy="111" r="4.4" fill="#2f66a8"/>
         <circle cx="${cx}" cy="111" r="2.6" fill="#120a06"/>
         <circle cx="${cx + 2}" cy="108.8" r="1.6" fill="#fff"/><circle cx="${cx - 2}" cy="113" r=".8" fill="#fff" opacity=".7"/>
       </g></g>
@@ -48,12 +48,12 @@
   const teacher = mood => {
     const n = ++uid, ids = { sk: 'cmSk' + n, hr: 'cmHr' + n, sh: 'cmSh' + n, e1: 'cmE1' + n, e2: 'cmE2' + n };
     return `
-<svg class="char teacher mood-${mood}" data-v="rest" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cô Mai">
+<svg class="char teacher mood-${mood}" data-v="rest" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Miss Anna">
   <defs>
-    <radialGradient id="${ids.sk}" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#ffe6d3"/><stop offset=".7" stop-color="#f6cfb4"/><stop offset="1" stop-color="#e8b394"/></radialGradient>
+    <radialGradient id="${ids.sk}" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#fff0e6"/><stop offset=".7" stop-color="#fbdcca"/><stop offset="1" stop-color="#efc0a6"/></radialGradient>
     <radialGradient id="sk${ids.e1}" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#f7d2b8"/><stop offset="1" stop-color="#eebc9e"/></radialGradient>
     <radialGradient id="sk${ids.e2}" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#f7d2b8"/><stop offset="1" stop-color="#eebc9e"/></radialGradient>
-    <linearGradient id="${ids.hr}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2a22"/><stop offset=".5" stop-color="#21160f"/><stop offset="1" stop-color="#140d09"/></linearGradient>
+    <linearGradient id="${ids.hr}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d38c"/><stop offset=".5" stop-color="#d9ac5e"/><stop offset="1" stop-color="#b8863f"/></linearGradient>
     <linearGradient id="${ids.sh}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8def"/><stop offset="1" stop-color="#3a63c4"/></linearGradient>
   </defs>
   <g class="body">
@@ -63,10 +63,11 @@
     <path d="M14 240 C18 204 52 186 100 184 C148 186 182 204 186 240z" fill="url(#${ids.sh})"/>
     <path d="M80 186 L100 214 L120 186 C112 182 88 182 80 186z" fill="#fff"/>
     <path d="M80 186 L100 214 L94 222 L72 192z M120 186 L100 214 L106 222 L128 192z" fill="#f4f6fb" stroke="#d9dfec" stroke-width="1"/>
-    <rect x="128" y="206" width="34" height="13" rx="3" fill="#fff" stroke="#d9dfec"/><text x="145" y="215.6" font-size="7.4" font-weight="700" text-anchor="middle" fill="#3a63c4" font-family="sans-serif">Cô Mai</text>
+    <rect x="122" y="206" width="46" height="13" rx="3" fill="#fff" stroke="#d9dfec"/><text x="145" y="215.6" font-size="7.6" font-weight="700" text-anchor="middle" fill="#3a63c4" font-family="sans-serif">Miss Anna</text>
     <!-- cổ -->
     <path d="M86 150 L86 184 Q100 194 114 184 L114 150z" fill="#eebc9e"/>
     <path d="M86 168 Q100 180 114 168 L114 160 Q100 172 86 160z" fill="#d9a184" opacity=".6"/>
+    <path d="M50 120 q-8 16 0 30 q-8 16 -2 32 M150 120 q8 16 0 30 q8 16 2 32" stroke="#c4934a" stroke-width="3" fill="none" opacity=".6"/>
   </g>
   <g class="head">
     <!-- tai + bông tai -->
@@ -76,22 +77,23 @@
     <path d="M100 54 C132 54 145 78 144 106 C143 136 126 164 100 168 C74 164 57 136 56 106 C55 78 68 54 100 54z" fill="url(#${ids.sk})"/>
     <!-- má hồng -->
     <ellipse cx="74" cy="130" rx="10" ry="6" fill="#f29c9c" opacity=".28"/><ellipse cx="126" cy="130" rx="10" ry="6" fill="#f29c9c" opacity=".28"/>
+    <g fill="#d99a7a" opacity=".45"><circle cx="86" cy="124" r="1"/><circle cx="90" cy="127" r=".9"/><circle cx="83" cy="128" r=".8"/><circle cx="114" cy="124" r="1"/><circle cx="110" cy="127" r=".9"/><circle cx="117" cy="128" r=".8"/></g>
     <!-- mũi -->
     <path d="M101 112 q-2 12 -4 17 q3 3 7 1" stroke="#d29676" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     <path d="M93 130 q2 2 4 1 M107 131 q-2 2 -4 0" stroke="#c4846a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
     ${eye(80, ids.e1)}${eye(120, ids.e2)}
-    <path class="brows" d="${BROWS[mood]}" stroke="#2a1c14" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    <path class="brows" d="${BROWS[mood]}" stroke="#a7783c" stroke-width="3.4" fill="none" stroke-linecap="round"/>
     <g class="mouth">${MOUTHS(mood)}</g>
     <!-- tóc mái lệch -->
     <path d="M54 104 C50 66 72 44 102 44 C132 44 152 64 146 104 C140 84 132 74 120 68 C108 84 84 92 62 96 C58 98 56 100 54 104z" fill="url(#${ids.hr})"/>
-    <path d="M100 48 C118 50 134 60 140 78" stroke="#5a4033" stroke-width="2" fill="none" opacity=".5"/>
+    <path d="M100 48 C118 50 134 60 140 78" stroke="#fff3cf" stroke-width="2.4" fill="none" opacity=".7"/>
   </g>
   ${mood === 'happy' ? '<text class="fx" x="156" y="44" font-size="20">✨</text>' : ''}
   ${mood === 'think' ? '<text class="fx" x="156" y="44" font-size="20">💡</text>' : ''}
   ${mood === 'oops' ? '<text class="fx" x="156" y="46" font-size="18">💗</text>' : ''}
 </svg>`;
   };
-  window.CHARS = { co: { name: 'Cô Mai', role: 'cô giáo' } };
+  window.CHARS = { co: { name: 'Miss Anna', role: 'cô giáo nước ngoài' } };
   window.charSVG = (who, mood) => teacher(BROWS[mood] ? mood : 'normal');
 
   // ================= Bộ máy cử động khuôn mặt =================

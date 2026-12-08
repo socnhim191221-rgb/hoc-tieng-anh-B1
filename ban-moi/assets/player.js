@@ -52,15 +52,16 @@
     const b = document.getElementById('buddy'); if (!b || !window.charSVG) return;
     b.innerHTML = charSVG('co', mood || 'normal');
     document.querySelectorAll('.teacher-big').forEach(t => { t.innerHTML = charSVG('co', mood || 'normal'); });
-    b.title = 'Cô Mai – cô giáo AI';
+    b.title = 'Miss Anna – cô giáo AI nước ngoài';
   }
   function talking(on, text, opts) {
     document.querySelectorAll('#buddy, .teacher-big').forEach(b => b.classList.toggle('talking', on));
     if (window.Face) { if (on && text) Face.start(text, opts); else if (!on) Face.stop(); }
   }
   window.__setBuddy = setBuddy;
-  function showSub(text, lang) {
-    $('#subtitle').innerHTML = text ? `<span class="flag">${lang === 'en' ? '🇬🇧' : '🇻🇳'}</span><span class="${lang}">${esc(text)}</span>` : '';
+  function showSub(text, lang, sub) {
+    $('#subtitle').innerHTML = text ? `<span class="flag">${lang === 'en' ? '🇬🇧' : '🇻🇳'}</span><span class="${lang}">${esc(text)}</span>` +
+      (sub ? `<span class="sub-vi">🇻🇳 ${esc(sub)}</span>` : '') : '';
   }
   function stopVoice() { talking(false); karaokeStop(); token++; if (hasTTS) speechSynthesis.cancel(); clearTimeout(advTimer); }
 
@@ -126,7 +127,7 @@
       if (!s.vi && !s.en) { next(); return; }
       const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
       talking(true, text, { en: lang === 'en', rate, page: !!s.karaoke });
-      showSub(text, lang);
+      showSub(text, lang, s.sub);
       if (s.karaoke) karaokeStart(s.karaoke, readMs(text) / rate, my);
       const onWord = ci => { if (window.Face) Face.sync(ci); if (s.karaoke) karaokeBoundary(ci); };
       speakOne(text, lang, () => { if (s.karaoke) karaokeStop(true); if (window.Face) Face.stop(); setTimeout(next, 300 / rate); }, my, onWord);
@@ -147,7 +148,7 @@
       document.body.appendChild(c); setTimeout(() => c.remove(), 1300);
     }
   }
-  const PRAISE = ['Tuyệt vời! 🌟', 'Giỏi quá! 👏', 'Thám tử xuất sắc! 🕵️', 'Chính xác! 🎉', 'Con làm đúng rồi! ⭐'];
+  const PRAISE = [['Excellent!', 'Xuất sắc!'], ['Good job!', 'Giỏi lắm!'], ['Well done!', 'Làm tốt lắm!'], ["That's right!", 'Đúng rồi!'], ['Super detective!', 'Thám tử siêu giỏi!'], ['Fantastic!', 'Tuyệt vời!']];
   const HINTS = ['Gần đúng rồi! Con thử lại nhé 💪', 'Chưa đúng đâu, đọc kỹ lại một lần nữa nhé 🔍'];
   const rnd = a => a[Math.floor(Math.random() * a.length)];
 
@@ -185,28 +186,30 @@
     if (s.type === 'rule') {
       // Cô đọc từng ví dụ, con đọc theo (listen & repeat)
       const ex = (s.examples || []).filter(e => /[a-z]/i.test(plain(e.en)));
-      const rep = ex.length ? [{ vi: 'Bây giờ cô đọc, con đọc theo nhé!', mood: 'happy' }] : [];
-      ex.forEach((e, i) => { const t = plain(e.en); rep.push({ en: t, karaoke: '#kar-r' + i }, { pause: readMs(t), karaoke: '#kar-r' + i, prompt: '🎤 Con đọc nào!' }); });
+      const rep = ex.length ? [{ en: 'Listen and repeat!', sub: 'Cô đọc, con đọc theo nhé!', mood: 'happy' }] : [];
+      ex.forEach((e, i) => { const t = plain(e.en); rep.push({ en: t, karaoke: '#kar-r' + i }, { en: 'Your turn!', sub: 'Đến lượt con!', mood: 'happy' }, { pause: readMs(t), karaoke: '#kar-r' + i, prompt: '🎤 Con đọc nào!' }); });
+      rep.push({ en: 'Great reading!', sub: 'Con đọc hay lắm!', mood: 'happy' });
       return (s.say || []).concat(rep);
     }
     if (s.say) return s.say;
     if (s.type === 'word') {
-      const a = [{ vi: s.intro || 'Từ mới.' }, { en: s.word }, { en: s.word }, { vi: 'Nghĩa là: ' + s.vi + '.' }];
+      const a = [s.intro ? { vi: s.intro } : { en: 'New word!', sub: 'Từ mới!' }, { en: s.word }, { en: 'Say it with me.', sub: 'Con nói cùng cô nhé.' }, { en: s.word }, { vi: 'Nghĩa là: ' + s.vi + '.' }];
       if (s.ex) {
-        a.push({ vi: 'Cô đọc câu nhé.' }, { en: s.ex, karaoke: '#kar-ex' },
-          { vi: 'Con đọc theo cô!', mood: 'happy' }, { pause: readMs(s.ex), karaoke: '#kar-ex', prompt: '🎤 Con đọc to nào!' });
+        a.push({ en: 'Listen.', sub: 'Con nghe cô đọc nhé.' }, { en: s.ex, karaoke: '#kar-ex' },
+          { en: 'Now you. Read with me!', sub: 'Bây giờ con đọc theo cô!', mood: 'happy' }, { pause: readMs(s.ex), karaoke: '#kar-ex', prompt: '🎤 Con đọc to nào!' },
+          { en: 'Very good!', sub: 'Giỏi lắm!', mood: 'happy' });
         if (s.exVi) a.push({ vi: s.exVi });
       }
       const ask = askFor(s);
-      if (ask) a.push({ reveal: '.ask-bubble', en: ask.q, mood: 'happy' }, { pause: 3000, prompt: '🎤 Con trả lời đi!' }, { reveal: '.ask-answer', en: ask.a, mood: 'happy' });
+      if (ask) a.push({ en: 'Look at the picture.', sub: 'Con nhìn tranh nhé.' }, { reveal: '.ask-bubble', en: ask.q, sub: 'Con nhìn thấy gì?', mood: 'happy' }, { pause: 3000, prompt: '🎤 Con trả lời đi!' }, { reveal: '.ask-answer', en: ask.a, mood: 'happy' }, { en: 'Yes! Well done!', sub: 'Đúng rồi! Giỏi lắm!', mood: 'happy' });
       if (s.tip) a.push({ vi: 'Mẹo nhớ: ' + s.tip });
       return a;
     }
-    if (s.type === 'quiz') return [{ vi: s.intro || 'Dừng lại một chút! Thám tử ơi, con làm vài câu nhé.' }];
-    if (s.type === 'speak') return [{ vi: 'Đến lượt con nói!' }, s.promptEn ? { en: s.promptEn } : null, { vi: s.promptVi }];
+    if (s.type === 'quiz') return [{ en: "Let's practise!", sub: 'Mình cùng luyện tập nào!', mood: 'happy' }, { vi: s.intro || 'Dừng lại một chút! Thám tử ơi, con làm vài câu nhé.' }];
+    if (s.type === 'speak') return [{ en: 'Your turn to speak!', sub: 'Đến lượt con nói!', mood: 'happy' }, s.promptEn ? { en: s.promptEn } : null, { vi: s.promptVi }];
     if (s.type === 'note') return [{ vi: s.text.replace(/<[^>]+>/g, '') }];
-    if (s.type === 'game') return [{ vi: s.intro || 'Trò chơi! Con hãy nối mỗi từ tiếng Anh với nghĩa tiếng Việt.' }];
-    if (s.type === 'summary') return [{ vi: 'Tổng kết bài hôm nay.' }].concat((s.points || []).map(p => ({ vi: p.replace(/<[^>]+>/g, '') })));
+    if (s.type === 'game') return [{ en: "Let's play a game!", sub: 'Mình chơi trò chơi nào!', mood: 'happy' }, { vi: s.intro || 'Trò chơi! Con hãy nối mỗi từ tiếng Anh với nghĩa tiếng Việt.' }];
+    if (s.type === 'summary') return [{ en: "Great work today! Let's review.", sub: 'Hôm nay con học giỏi lắm! Mình cùng ôn lại nhé.', mood: 'happy' }].concat((s.points || []).map(p => ({ vi: p.replace(/<[^>]+>/g, '') })));
     return [];
   }
 
@@ -229,7 +232,8 @@
     if (keepPlaying === undefined) keepPlaying = playing;
     if (keepPlaying) {
       playing = true; $('#playBtn').textContent = '⏸';
-      narrate(defaultSay(s), () => {
+      const hello = idx === 0 ? [{ en: 'Hello, everyone! Welcome to English class!', sub: 'Chào các con! Chào mừng con đến lớp học tiếng Anh!', mood: 'happy' }] : [];
+      narrate(hello.concat(defaultSay(s)), () => {
         if (!interactive && playing) advTimer = setTimeout(next, 900 / rate);
       });
     }
@@ -249,8 +253,8 @@
   const RENDER = {
     friends(s, sc) {
       sc.appendChild(el('div', 'center teacher-intro', `<div class="cast big">${charSVG('co', 'happy')}</div>
-        <div class="t-title" style="font-size:34px">${s.title || 'Chào con, cô là Cô Mai!'}</div>
-        <div class="t-sub">Cô giáo AI của con 👩‍🏫 · đọc bài · khen con · gợi ý khi con cần</div>`));
+        <div class="t-title" style="font-size:34px">${s.title || 'Hello! I\'m Miss Anna!'}</div>
+        <div class="t-sub">Cô giáo AI nước ngoài của con 👩‍🏫 · nói tiếng Anh · giải thích tiếng Việt khi con cần</div>`));
     },
     title(s, sc) {
       sc.appendChild(el('div', 'center', `
@@ -348,7 +352,7 @@
               confetti();
               const fin = el('div', 'feedback ok', `${misses === 0 ? 'Hoàn hảo! Không sai câu nào 🌟' : 'Hoàn thành! 🎉'}`);
               const nb = el('button', 'btn green', 'Tiếp tục ▶'); nb.style.marginLeft = '10px'; nb.onclick = () => go(idx + 1, true);
-              fin.appendChild(nb); box.appendChild(fin); sayNow(misses === 0 ? 'Hoàn hảo!' : 'Hoàn thành rồi!', 'vi');
+              fin.appendChild(nb); box.appendChild(fin); narrate([misses === 0 ? { en: 'Perfect!', sub: 'Hoàn hảo!', mood: 'happy' } : { en: 'All done!', sub: 'Hoàn thành rồi!', mood: 'happy' }]);
             }
           } else { misses++; b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 450); }
         };
@@ -364,7 +368,7 @@
         if (k >= s.items.length) {
           const d = el('div', 'center', `<div class="cast">${charSVG('co', 'happy')}</div><div class="t-title" style="font-size:32px">Xong phần luyện tập!</div>`);
           const b = el('button', 'btn green', 'Học tiếp ▶'); b.onclick = () => go(idx + 1, true);
-          d.appendChild(b); root.appendChild(d); setBuddy('co', 'happy'); sayNow('Con làm tốt lắm! Mình học tiếp nhé.', 'vi'); return;
+          d.appendChild(b); root.appendChild(d); setBuddy('co', 'happy'); narrate([{ en: 'You did a great job! Let\'s go on.', sub: 'Con làm tốt lắm! Mình học tiếp nhé.', mood: 'happy' }]); return;
         }
         const it = s.items[k]; const qid = idx + '-' + k; let tries = 0, finished = false;
         root.appendChild(el('div', 'qhead', `<span class="qtitle">${s.test ? '📝 ' : '✏️ '}${s.title || 'Luyện tập'}</span><span class="qcount">Câu ${k + 1}/${s.items.length}</span>`));
@@ -390,19 +394,19 @@
             finished = true; updateStars(); confetti();
             if (btn) btn.classList.add('right');
             const p = rnd(PRAISE);
-            setBuddy('co', 'happy'); fb.className = 'feedback ok'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'happy')}</span><b>Cô Mai:</b> ` + p + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
-            fb.appendChild(nextBtn()); sayNow(p.replace(/[^\p{L}\s!,]/gu, ''), 'vi');
+            setBuddy('co', 'happy'); fb.className = 'feedback ok'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'happy')}</span><b>Miss Anna:</b> ${p[0]} <span class="small">(${p[1]})</span> 🌟` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            fb.appendChild(nextBtn()); narrate([{ en: p[0], sub: p[1], mood: 'happy' }]);
             return true;
           }
           tries++;
           if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
           if (s.test || tries >= 3) {
             finished = true;
-            setBuddy('co', 'oops'); fb.className = 'feedback show'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'oops')}</span><b>Cô Mai:</b> Không sao đâu con, mình cùng xem lại nhé! Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
-            fb.appendChild(nextBtn()); sayNow('Không sao đâu con, mình cùng xem lại đáp án nhé.', 'vi');
+            setBuddy('co', 'oops'); fb.className = 'feedback show'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'oops')}</span><b>Miss Anna:</b> That's OK! <span class="small">(Không sao đâu con!)</span> Mình cùng xem lại nhé. Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            fb.appendChild(nextBtn()); narrate([{ en: "That's OK! Let's look together.", sub: 'Không sao đâu con! Mình cùng xem lại nhé.', mood: 'oops' }, { vi: 'Đáp án đúng là: ' + plain(String(shownAnswer)) }]);
           } else {
             const h = tries === 1 ? (it.hint || rnd(HINTS)) : (it.hint2 || it.hint || rnd(HINTS));
-            setBuddy('co', 'think'); fb.className = 'feedback hint'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'think')}</span><b>Cô Mai gợi ý:</b> ` + h; sayNow(h.replace(/<[^>]+>/g, ''), 'vi');
+            setBuddy('co', 'think'); fb.className = 'feedback hint'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'think')}</span><b>Miss Anna:</b> Try again! <span class="small">(Con thử lại nhé!)</span> ` + h; narrate([{ en: 'Try again!', sub: 'Con thử lại nhé!', mood: 'think' }, { vi: h.replace(/<[^>]+>/g, '') }]);
           }
           return false;
         };
@@ -493,7 +497,7 @@
       ov.appendChild(warn); showVoiceHelp();
     });
     const tb = document.getElementById('testSound');
-    if (tb) tb.onclick = async () => { await waitVoices(); updateVoiceBadge(); narrate([{ vi: 'Xin chào con! Con có nghe thấy cô không?', mood: 'happy' }, { en: 'Hello! Can you hear me?' }]); setTimeout(showVoiceHelp, 400); };
+    if (tb) tb.onclick = async () => { await waitVoices(); updateVoiceBadge(); narrate([{ en: 'Hello! Can you hear me?', sub: 'Xin chào con! Con có nghe thấy cô không?', mood: 'happy' }, { vi: 'Nếu con nghe được cả hai giọng là loa đã sẵn sàng.' }]); setTimeout(showVoiceHelp, 400); };
     document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); } if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
   }
   init();

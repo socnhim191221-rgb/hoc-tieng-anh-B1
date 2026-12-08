@@ -19,27 +19,54 @@
   // ---------- giọng đọc ----------
   let voices = [];
   const hasTTS = 'speechSynthesis' in window;
-  const loadVoices = () => { voices = hasTTS ? speechSynthesis.getVoices() : []; };
-  if (hasTTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-  const pickVoice = lang => {
+  const loadVoices = () => { voices = hasTTS ? speechSynthesis.getVoices() : []; updateVoiceBadge(); };
+  if (hasTTS) { loadVoices(); speechSynthesis.addEventListener('voiceschanged', loadVoices); }
+  // Chrome đôi khi tự "treo" giọng đọc: đánh thức định kỳ
+  if (hasTTS) setInterval(() => { if (speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); speechSynthesis.resume(); } }, 9000);
+  // Chờ trình duyệt tải xong danh sách giọng (tối đa 2 giây)
+  const waitVoices = () => new Promise(res => {
+    if (!hasTTS) return res(); loadVoices(); if (voices.length) return res();
+    let n = 0; const t = setInterval(() => { loadVoices(); if (voices.length || ++n > 20) { clearInterval(t); res(); } }, 100);
+  });
+  function updateVoiceBadge() {
+    const b = document.getElementById('voiceBadge'); if (!b) return;
+    if (!hasTTS) { b.innerHTML = '⚠️ Trình duyệt không hỗ trợ giọng đọc'; return; }
+    const vi = pickVoice('vi'), en = pickVoice('en');
+    b.innerHTML = `Giọng Việt: ${vi ? '✅' : '❌'} · Giọng Anh: ${en ? '✅' : '❌'}`;
+    b.className = 'voice-badge' + (vi && en ? ' ok' : ' bad');
+  }
+  function pickVoice(lang) {
+    if (!voices.length) voices = hasTTS ? speechSynthesis.getVoices() : [];
     if (!voices.length) return null;
-    if (lang === 'en') return voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
-    return voices.find(v => /^vi/i.test(v.lang));
-  };
+    const good = v => /natural|online|google|neural/i.test(v.name);
+    if (lang === 'en') return voices.find(v => /en[-_]GB/i.test(v.lang) && good(v)) || voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /en[-_]US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+    return voices.find(v => /^vi/i.test(v.lang) && good(v)) || voices.find(v => /^vi/i.test(v.lang));
+  }
 
   let idx = 0, playing = false, muted = false, rate = 1, token = 0, advTimer = null;
 
+  function setBuddy(who, mood) {
+    const b = document.getElementById('buddy'); if (!b || !window.charSVG) return;
+    b.innerHTML = charSVG(who || 'robo', mood || 'normal');
+    b.title = (CHARS[who || 'robo'] || {}).name || '';
+  }
+  function talking(on) { const b = document.getElementById('buddy'); if (b) b.classList.toggle('talking', on); }
+  window.__setBuddy = setBuddy;
   function showSub(text, lang) {
     $('#subtitle').innerHTML = text ? `<span class="flag">${lang === 'en' ? '🇬🇧' : '🇻🇳'}</span><span class="${lang}">${esc(text)}</span>` : '';
   }
-  function stopVoice() { token++; if (hasTTS) speechSynthesis.cancel(); clearTimeout(advTimer); }
+  function stopVoice() { talking(false); token++; if (hasTTS) speechSynthesis.cancel(); clearTimeout(advTimer); }
 
   function speakOne(text, lang, cb, my) {
     const est = Math.max(1500, text.length * (lang === 'vi' ? 70 : 80)) / rate;
     const v = pickVoice(lang);
-    if (!muted && hasTTS && v) {
+    // Có giọng phù hợp → đọc. Chưa có danh sách giọng → vẫn thử đọc, để trình duyệt tự chọn giọng mặc định theo ngôn ngữ.
+    const canTry = v || (hasTTS && !voices.length);
+    if (!muted && hasTTS && canTry) {
       const u = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, '...'));
-      u.voice = v; u.lang = v.lang; u.rate = (lang === 'en' ? 0.85 : 1) * rate;
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === 'en' ? 'en-GB' : 'vi-VN';
+      u.volume = 1;
+      if (speechSynthesis.paused) speechSynthesis.resume(); u.rate = (lang === 'en' ? 0.85 : 1) * rate;
       let fired = false;
       const fin = () => { if (fired) return; fired = true; if (my === token) cb(); };
       u.onend = fin; u.onerror = fin;
@@ -54,8 +81,10 @@
     segs = (segs || []).filter(s => s && (s.vi || s.en));
     const next = () => {
       if (my !== token) return;
-      if (k >= segs.length) { done && done(); return; }
+      if (k >= segs.length) { talking(false); done && done(); return; }
+      talking(true);
       const s = segs[k++]; const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
+      if (s.who) setBuddy(s.who, s.mood);
       showSub(text, lang);
       speakOne(text, lang, () => setTimeout(next, 300 / rate), my);
     };
@@ -130,6 +159,7 @@
     stopVoice(); showSub('');
     buildProgress(); updateStars();
     const s = scenes[idx];
+    setBuddy(s.type === 'quiz' || s.type === 'game' ? 'cun' : 'robo', 'normal');
     const stage = $('#stage');
     stage.querySelectorAll('.scene').forEach(n => n.remove());
     const sc = el('div', 'scene');
@@ -149,9 +179,14 @@
   }
 
   const RENDER = {
+    friends(s, sc) {
+      const order = ['robo', 'tho', 'cun', 'gau'];
+      sc.appendChild(el('div', 'center', `<div class="t-title" style="font-size:32px">${s.title || 'Gặp gỡ nhóm bạn đồng hành!'}</div>
+        <div class="friends">${order.map(w => `<div class="friend">${charSVG(w, 'happy')}<b>${CHARS[w].name}</b><span>${CHARS[w].role}</span></div>`).join('')}</div>`));
+    },
     title(s, sc) {
       sc.appendChild(el('div', 'center', `
-        <div class="mascot-big">${s.emoji || '🕵️'}</div>
+        <div class="cast">${charSVG('robo', 'happy')}<span class="mini">${s.emoji || ''}</span></div>
         <div class="t-title">${s.title}</div>
         <div class="t-sub">${s.sub || ''}</div>`));
     },
@@ -255,9 +290,9 @@
       const showItem = () => {
         root.innerHTML = '';
         if (k >= s.items.length) {
-          const d = el('div', 'center', `<div class="mascot-big">🎉</div><div class="t-title" style="font-size:32px">Xong phần luyện tập!</div>`);
+          const d = el('div', 'center', `<div class="cast">${charSVG('tho', 'happy')}${charSVG('robo', 'happy')}${charSVG('cun', 'happy')}</div><div class="t-title" style="font-size:32px">Xong phần luyện tập!</div>`);
           const b = el('button', 'btn green', 'Học tiếp ▶'); b.onclick = () => go(idx + 1, true);
-          d.appendChild(b); root.appendChild(d); sayNow('Con làm tốt lắm! Mình học tiếp nhé.', 'vi'); return;
+          d.appendChild(b); root.appendChild(d); setBuddy('tho', 'happy'); sayNow('Con làm tốt lắm! Mình học tiếp nhé.', 'vi'); return;
         }
         const it = s.items[k]; const qid = idx + '-' + k; let tries = 0, finished = false;
         root.appendChild(el('div', 'qhead', `<span class="qtitle">${s.test ? '📝 ' : '✏️ '}${s.title || 'Luyện tập'}</span><span class="qcount">Câu ${k + 1}/${s.items.length}</span>`));
@@ -283,7 +318,7 @@
             finished = true; updateStars(); confetti();
             if (btn) btn.classList.add('right');
             const p = rnd(PRAISE);
-            fb.className = 'feedback ok'; fb.innerHTML = p + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            setBuddy('tho', 'happy'); fb.className = 'feedback ok'; fb.innerHTML = `<span class="fb-av">${charSVG('tho', 'happy')}</span><b>Thỏ Mi:</b> ` + p + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
             fb.appendChild(nextBtn()); sayNow(p.replace(/[^\p{L}\s!,]/gu, ''), 'vi');
             return true;
           }
@@ -291,11 +326,11 @@
           if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
           if (s.test || tries >= 3) {
             finished = true;
-            fb.className = 'feedback show'; fb.innerHTML = `Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
-            fb.appendChild(nextBtn()); sayNow('Không sao đâu, mình xem đáp án nhé.', 'vi');
+            setBuddy('gau', 'oops'); fb.className = 'feedback show'; fb.innerHTML = `<span class="fb-av">${charSVG('gau', 'oops')}</span><b>Gấu Ụt:</b> Không sao đâu, tớ cũng hay nhầm lắm! Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            fb.appendChild(nextBtn()); sayNow('Không sao đâu, tớ cũng hay nhầm lắm! Mình xem đáp án nhé.', 'vi');
           } else {
             const h = tries === 1 ? (it.hint || rnd(HINTS)) : (it.hint2 || it.hint || rnd(HINTS));
-            fb.className = 'feedback hint'; fb.innerHTML = '🔍 ' + h; sayNow(h.replace(/<[^>]+>/g, ''), 'vi');
+            setBuddy('cun', 'think'); fb.className = 'feedback hint'; fb.innerHTML = `<span class="fb-av">${charSVG('cun', 'think')}</span><b>Cún Xoăn gợi ý:</b> ` + h; sayNow(h.replace(/<[^>]+>/g, ''), 'vi');
           }
           return false;
         };
@@ -334,6 +369,17 @@
     }
   };
 
+  function showVoiceHelp() {
+    const box = document.getElementById('voiceHelp'); if (!box) return;
+    const vi = pickVoice('vi'), en = pickVoice('en');
+    if (vi && en) { box.innerHTML = '✅ Máy có đủ giọng Việt và Anh. Nếu vẫn không nghe: kiểm tra loa / âm lượng máy, và bấm ▶ lại.'; return; }
+    box.innerHTML = `<b>Máy này còn thiếu giọng ${!vi ? 'Tiếng Việt' : ''}${!vi && !en ? ' và ' : ''}${!en ? 'Tiếng Anh' : ''}.</b> Cách sửa nhanh:
+      <ul><li><b>Máy tính:</b> mở trang bằng <b>Microsoft Edge</b> (có sẵn giọng Việt rất hay).</li>
+      <li><b>Windows:</b> Settings › Time &amp; language › Speech › <i>Add voices</i> › chọn <b>Tiếng Việt</b>, sau đó tắt hẳn trình duyệt và mở lại.</li>
+      <li><b>iPhone / iPad:</b> Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › tải giọng <b>Tiếng Việt</b>; và gạt nút tắt tiếng (bên hông máy) sang bật tiếng.</li>
+      <li><b>Android:</b> Cài đặt › Chuyển văn bản thành giọng nói › Google › cài dữ liệu giọng <b>Tiếng Việt</b>.</li></ul>
+      Trong lúc chưa có giọng, con vẫn học được bằng phụ đề.`;
+  }
   function countFirst() {
     const keys = Object.keys(rec.first);
     return { n: keys.length, ok: keys.filter(k => rec.first[k]).length, wrong: Object.values(rec.wrongs) };
@@ -362,8 +408,11 @@
       ${idx > 0 ? `<p class="small" style="color:#ddd">Con đang học dở ở cảnh ${idx + 1}/${scenes.length}. <a href="#" id="fromStart" style="color:#ffe27a">Học lại từ đầu</a></p>` : ''}
       ${hasTTS ? '' : '<p class="small" style="color:#ffb4b4">Trình duyệt này không có giọng đọc – con đọc phụ đề nhé.</p>'}`);
     $('#stage').appendChild(ov);
-    ov.querySelector('.big-play').onclick = () => { ov.remove(); playing = true; render(true); };
-    const fs = ov.querySelector('#fromStart'); if (fs) fs.onclick = e => { e.preventDefault(); ov.remove(); idx = 0; playing = true; render(true); };
+    ov.querySelector('.big-play').onclick = async () => { await waitVoices(); ov.remove(); playing = true; render(true); };
+    const fs = ov.querySelector('#fromStart'); if (fs) fs.onclick = async e => { e.preventDefault(); await waitVoices(); ov.remove(); idx = 0; playing = true; render(true); };
+    updateVoiceBadge();
+    const tb = document.getElementById('testSound');
+    if (tb) tb.onclick = async () => { await waitVoices(); updateVoiceBadge(); narrate([{ vi: 'Xin chào! Con có nghe thấy tớ không?', who: 'robo', mood: 'happy' }, { en: 'Hello! Can you hear me?' }]); setTimeout(showVoiceHelp, 400); };
     document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); } if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
   }
   init();

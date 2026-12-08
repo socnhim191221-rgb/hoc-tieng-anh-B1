@@ -9,7 +9,7 @@
 <body>
 <div class="wrap">
   <div class="hero">
-    <div class="mascot">🕵️</div>
+    <div class="mascot cast" id="heroCast"></div>
     <div>
       <h1>Học tiếng Anh cùng Thám tử nhí</h1>
       <p>Mỗi tuần một chủ đề · 7 ngày · mỗi ngày 30–45 phút.<br>Chọn tuần để bắt đầu học nhé!</p>
@@ -18,6 +18,7 @@
   <div class="days" id="weeks"></div>
   <p class="small" style="text-align:center">Nội dung dựa trên tài liệu học của từng tuần. Dùng cho mục đích học tập trong gia đình.</p>
 </div>
+<script src="assets/characters.js"></script>
 <script src="weeks.js"></script>
 <script>
 (function(){
@@ -31,5 +32,6 @@
   });
 })();
 </script>
+<script>document.getElementById("heroCast").innerHTML=["robo","tho","cun","gau"].map(w=>charSVG(w,"happy")).join("");</script>
 </body>
 </html>

@@ -10,7 +10,7 @@
 <div class="wrap">
   <p style="margin:0 0 10px"><a href="../index.html" style="font-weight:700;text-decoration:none">← Tất cả các tuần</a></p>
   <div class="hero">
-    <div class="mascot">🕵️</div>
+    <div class="mascot cast" id="heroCast"></div>
     <div>
       <h1>Thám tử nhà cửa 🏠</h1>
       <p>Tiếng Anh Tuần 01 · Unit 1 – <b>How we live</b><br>7 ngày · mỗi ngày 30–45 phút · cuối tuần nhận huy hiệu <b>Master Detective</b> 🏅</p>
@@ -37,6 +37,7 @@
   </div>
   <p class="small" style="text-align:center">Nội dung dựa trên tài liệu Tuần 01 (SB tr.10–13 · WB tr.4–7). Dùng cho mục đích học tập trong gia đình.</p>
 </div>
+<script src="../assets/characters.js"></script>
 <script src="house.js"></script>
 <script src="days.js"></script>
 <script>
@@ -65,5 +66,6 @@
   document.getElementById('resetAll').onclick=e=>{e.preventDefault(); if(confirm('Xóa toàn bộ kết quả 7 ngày?')){localStorage.removeItem(KEY);location.reload();}};
 })();
 </script>
+<script>document.getElementById("heroCast").innerHTML=["robo","tho","cun","gau"].map(w=>charSVG(w,"happy")).join("");</script>
 </body>
 </html>

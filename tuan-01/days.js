@@ -26,6 +26,11 @@ window.DAYS = [
     { vi: 'Chào con! Tuần này con là thám tử nhà cửa.' },
     { vi: 'Mỗi ngày con tìm manh mối. Cuối tuần con sẽ nhận huy hiệu Master Detective!' },
     { vi: 'Hôm nay mình học tên các phần bên ngoài ngôi nhà, và làm quen với những ngôi nhà siêu nhỏ. Bắt đầu nào!' }]),
+  { type: 'friends', title: 'Gặp gỡ nhóm bạn đồng hành!', say: [
+    { vi: 'Tớ là Robo Bíp, tớ sẽ giảng bài cho con mỗi ngày.', who: 'robo', mood: 'happy' },
+    { vi: 'Tớ là Thỏ Mi, tớ mê đọc sách. Con làm đúng là tớ cổ vũ ngay!', who: 'tho', mood: 'happy' },
+    { vi: 'Tớ là Cún Xoăn, thám tử cầm kính lúp. Con cần gợi ý thì có tớ!', who: 'cun', mood: 'happy' },
+    { vi: 'Còn tớ là Gấu Ụt, tớ hay nhầm lắm. Con làm sai cũng đừng buồn nhé!', who: 'gau', mood: 'oops' }] },
   SPEAK('', 'Khởi động: Con thích sống trong ngôi nhà <b>to thật to</b> 🏰 hay ngôi nhà <b>nhỏ xíu</b> 🏡? Vì sao? (con trả lời bằng tiếng Việt)', '', ''),
   T('Phần 1: Từ vựng', 'Các phần bên ngoài ngôi nhà', '🏡', [{ vi: 'Phần một: từ vựng. Con nhìn ngôi nhà, phần nào nhấp nháy là phần mình học nhé.' }]),
   W('roof', '"ruf"', 'mái nhà', 'I can see a roof.', 'Con nhìn thấy một mái nhà.', { part: 'roof', tip: 'Đưa hai tay làm hình mái nhà trên đầu!' }),

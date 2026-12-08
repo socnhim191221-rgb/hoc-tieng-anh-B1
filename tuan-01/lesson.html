@@ -15,7 +15,7 @@
   </div>
   <div class="player">
     <div class="stage" id="stage"></div>
-    <div class="subtitle" id="subtitle"></div>
+    <div class="subbar"><div class="buddy" id="buddy"></div><div class="subtitle" id="subtitle"></div></div>
     <div class="controls">
       <button class="cbtn" id="prevBtn" title="Cảnh trước (←)">⏮</button>
       <button class="cbtn play" id="playBtn" title="Phát / Dừng (phím cách)">▶</button>
@@ -30,9 +30,12 @@
       </select>
     </div>
   </div>
+  <div class="sound-row"><button class="btn ghost" id="testSound">🔊 Kiểm tra âm thanh</button> <span class="voice-badge" id="voiceBadge"></span></div>
+  <div class="small" id="voiceHelp"></div>
   <p class="small">Mẹo: ✎ trên thanh tiến trình là chỗ video dừng để con làm bài. Bấm 🔊 cạnh từ mới để nghe lại. ·
     <a href="#" id="resetDay">Làm lại ngày này từ đầu</a></p>
 </div>
+<script src="../assets/characters.js"></script>
 <script src="house.js"></script>
 <script src="days.js"></script>
 <script src="../assets/player.js"></script>

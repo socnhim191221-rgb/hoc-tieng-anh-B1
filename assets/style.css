@@ -196,3 +196,17 @@ svg.char{width:96px;height:auto;display:inline-block}
 @media (max-width:760px){.buddy{width:52px;flex-basis:52px}.buddy svg.char{width:52px}.friend{width:140px}.cast svg.char{width:80px}}
 .voice-warn{background:#fff3c4;color:#5c3d00;border-radius:14px;padding:10px 14px;margin-top:14px;max-width:620px;font-size:17px;text-align:left}
 #voiceHelp ul{margin:4px 0}
+
+/* ---------- Cô giáo AI ---------- */
+svg.teacher .m-open{opacity:0}
+.buddy{width:92px;flex:0 0 92px}
+.buddy svg.char{width:92px}
+.buddy.talking svg.char{animation:none}
+.buddy.talking svg.teacher .m-open{animation:lips .22s steps(2) infinite alternate}
+.buddy.talking svg.teacher .m-closed{animation:lips .22s steps(2) infinite alternate-reverse}
+.buddy.talking svg.teacher{animation:nod 1.6s ease-in-out infinite}
+.cast.big svg.char{width:180px}
+.teacher-intro .t-sub{margin-top:4px}
+@keyframes lips{from{opacity:0}to{opacity:1}}
+@keyframes nod{0%,100%{transform:rotate(0)}50%{transform:rotate(-2deg) translateY(-2px)}}
+@media (max-width:760px){.buddy{width:64px;flex-basis:64px}.buddy svg.char{width:64px}.cast.big svg.char{width:130px}}

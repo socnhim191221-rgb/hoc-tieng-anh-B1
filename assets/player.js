@@ -38,17 +38,20 @@
   function pickVoice(lang) {
     if (!voices.length) voices = hasTTS ? speechSynthesis.getVoices() : [];
     if (!voices.length) return null;
+    const female = v => /female|hoaimy|zira|libby|sonia|maisie|hazel|susan|samantha|linh|aria|jenny/i.test(v.name);
     const good = v => /natural|online|google|neural/i.test(v.name);
-    if (lang === 'en') return voices.find(v => /en[-_]GB/i.test(v.lang) && good(v)) || voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /en[-_]US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
-    return voices.find(v => /^vi/i.test(v.lang) && good(v)) || voices.find(v => /^vi/i.test(v.lang));
+    const byLang = re => voices.filter(v => re.test(v.lang));
+    const best = list => list.find(v => female(v) && good(v)) || list.find(female) || list.find(good) || list[0];
+    if (lang === 'en') return best(byLang(/en[-_]GB/i)) || best(byLang(/en[-_]US/i)) || best(byLang(/^en/i));
+    return best(byLang(/^vi/i));
   }
 
   let idx = 0, playing = false, muted = false, rate = 1, token = 0, advTimer = null;
 
   function setBuddy(who, mood) {
     const b = document.getElementById('buddy'); if (!b || !window.charSVG) return;
-    b.innerHTML = charSVG(who || 'robo', mood || 'normal');
-    b.title = (CHARS[who || 'robo'] || {}).name || '';
+    b.innerHTML = charSVG('co', mood || 'normal');
+    b.title = 'Cô Mai – cô giáo AI';
   }
   function talking(on) { const b = document.getElementById('buddy'); if (b) b.classList.toggle('talking', on); }
   window.__setBuddy = setBuddy;
@@ -63,7 +66,7 @@
     // Có giọng phù hợp → đọc. Chưa có danh sách giọng → vẫn thử đọc, để trình duyệt tự chọn giọng mặc định theo ngôn ngữ.
     const canTry = v || (hasTTS && !voices.length);
     if (!muted && hasTTS && canTry) {
-      const u = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, '...'));
+      const u = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, '...').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/[→✓✔✘]/g, ' ').trim());
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang === 'en' ? 'en-GB' : 'vi-VN';
       u.volume = 1;
       if (speechSynthesis.paused) speechSynthesis.resume(); u.rate = (lang === 'en' ? 0.85 : 1) * rate;
@@ -84,7 +87,7 @@
       if (k >= segs.length) { talking(false); done && done(); return; }
       talking(true);
       const s = segs[k++]; const lang = s.en ? 'en' : 'vi'; const text = s.en || s.vi;
-      if (s.who) setBuddy(s.who, s.mood);
+      if (s.who || s.mood) setBuddy('co', s.mood);
       showSub(text, lang);
       speakOne(text, lang, () => setTimeout(next, 300 / rate), my);
     };
@@ -159,7 +162,7 @@
     stopVoice(); showSub('');
     buildProgress(); updateStars();
     const s = scenes[idx];
-    setBuddy(s.type === 'quiz' || s.type === 'game' ? 'cun' : 'robo', 'normal');
+    setBuddy('co', 'normal');
     const stage = $('#stage');
     stage.querySelectorAll('.scene').forEach(n => n.remove());
     const sc = el('div', 'scene');
@@ -180,13 +183,13 @@
 
   const RENDER = {
     friends(s, sc) {
-      const order = ['robo', 'tho', 'cun', 'gau'];
-      sc.appendChild(el('div', 'center', `<div class="t-title" style="font-size:32px">${s.title || 'Gặp gỡ nhóm bạn đồng hành!'}</div>
-        <div class="friends">${order.map(w => `<div class="friend">${charSVG(w, 'happy')}<b>${CHARS[w].name}</b><span>${CHARS[w].role}</span></div>`).join('')}</div>`));
+      sc.appendChild(el('div', 'center teacher-intro', `<div class="cast big">${charSVG('co', 'happy')}</div>
+        <div class="t-title" style="font-size:34px">${s.title || 'Chào con, cô là Cô Mai!'}</div>
+        <div class="t-sub">Cô giáo AI của con 👩‍🏫 · đọc bài · khen con · gợi ý khi con cần</div>`));
     },
     title(s, sc) {
       sc.appendChild(el('div', 'center', `
-        <div class="cast">${charSVG('robo', 'happy')}<span class="mini">${s.emoji || ''}</span></div>
+        <div class="cast">${charSVG('co', 'happy')}<span class="mini">${s.emoji || ''}</span></div>
         <div class="t-title">${s.title}</div>
         <div class="t-sub">${s.sub || ''}</div>`));
     },
@@ -290,9 +293,9 @@
       const showItem = () => {
         root.innerHTML = '';
         if (k >= s.items.length) {
-          const d = el('div', 'center', `<div class="cast">${charSVG('tho', 'happy')}${charSVG('robo', 'happy')}${charSVG('cun', 'happy')}</div><div class="t-title" style="font-size:32px">Xong phần luyện tập!</div>`);
+          const d = el('div', 'center', `<div class="cast">${charSVG('co', 'happy')}</div><div class="t-title" style="font-size:32px">Xong phần luyện tập!</div>`);
           const b = el('button', 'btn green', 'Học tiếp ▶'); b.onclick = () => go(idx + 1, true);
-          d.appendChild(b); root.appendChild(d); setBuddy('tho', 'happy'); sayNow('Con làm tốt lắm! Mình học tiếp nhé.', 'vi'); return;
+          d.appendChild(b); root.appendChild(d); setBuddy('co', 'happy'); sayNow('Con làm tốt lắm! Mình học tiếp nhé.', 'vi'); return;
         }
         const it = s.items[k]; const qid = idx + '-' + k; let tries = 0, finished = false;
         root.appendChild(el('div', 'qhead', `<span class="qtitle">${s.test ? '📝 ' : '✏️ '}${s.title || 'Luyện tập'}</span><span class="qcount">Câu ${k + 1}/${s.items.length}</span>`));
@@ -318,7 +321,7 @@
             finished = true; updateStars(); confetti();
             if (btn) btn.classList.add('right');
             const p = rnd(PRAISE);
-            setBuddy('tho', 'happy'); fb.className = 'feedback ok'; fb.innerHTML = `<span class="fb-av">${charSVG('tho', 'happy')}</span><b>Thỏ Mi:</b> ` + p + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            setBuddy('co', 'happy'); fb.className = 'feedback ok'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'happy')}</span><b>Cô Mai:</b> ` + p + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
             fb.appendChild(nextBtn()); sayNow(p.replace(/[^\p{L}\s!,]/gu, ''), 'vi');
             return true;
           }
@@ -326,11 +329,11 @@
           if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
           if (s.test || tries >= 3) {
             finished = true;
-            setBuddy('gau', 'oops'); fb.className = 'feedback show'; fb.innerHTML = `<span class="fb-av">${charSVG('gau', 'oops')}</span><b>Gấu Ụt:</b> Không sao đâu, tớ cũng hay nhầm lắm! Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
-            fb.appendChild(nextBtn()); sayNow('Không sao đâu, tớ cũng hay nhầm lắm! Mình xem đáp án nhé.', 'vi');
+            setBuddy('co', 'oops'); fb.className = 'feedback show'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'oops')}</span><b>Cô Mai:</b> Không sao đâu con, mình cùng xem lại nhé! Đáp án đúng: <b>${shownAnswer}</b>` + (it.explain ? `<span class="exp">${it.explain}</span>` : '');
+            fb.appendChild(nextBtn()); sayNow('Không sao đâu con, mình cùng xem lại đáp án nhé.', 'vi');
           } else {
             const h = tries === 1 ? (it.hint || rnd(HINTS)) : (it.hint2 || it.hint || rnd(HINTS));
-            setBuddy('cun', 'think'); fb.className = 'feedback hint'; fb.innerHTML = `<span class="fb-av">${charSVG('cun', 'think')}</span><b>Cún Xoăn gợi ý:</b> ` + h; sayNow(h.replace(/<[^>]+>/g, ''), 'vi');
+            setBuddy('co', 'think'); fb.className = 'feedback hint'; fb.innerHTML = `<span class="fb-av">${charSVG('co', 'think')}</span><b>Cô Mai gợi ý:</b> ` + h; sayNow(h.replace(/<[^>]+>/g, ''), 'vi');
           }
           return false;
         };
@@ -421,7 +424,7 @@
       ov.appendChild(warn); showVoiceHelp();
     });
     const tb = document.getElementById('testSound');
-    if (tb) tb.onclick = async () => { await waitVoices(); updateVoiceBadge(); narrate([{ vi: 'Xin chào! Con có nghe thấy tớ không?', who: 'robo', mood: 'happy' }, { en: 'Hello! Can you hear me?' }]); setTimeout(showVoiceHelp, 400); };
+    if (tb) tb.onclick = async () => { await waitVoices(); updateVoiceBadge(); narrate([{ vi: 'Xin chào con! Con có nghe thấy cô không?', mood: 'happy' }, { en: 'Hello! Can you hear me?' }]); setTimeout(showVoiceHelp, 400); };
     document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); } if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
   }
   init();
